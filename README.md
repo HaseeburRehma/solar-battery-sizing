@@ -66,7 +66,7 @@ Python 3 standard library only, no packages to install.
 | 3 kW + 5 kWh: saving / payback | Rs 112,798 / 3.6 y | Rs 106,714 / 3.8 y | Rs 120,529 / 3.4 y | Rs 110,758 / 3.7 y |
 | 3 kW + 7.5 kWh: saving / payback | Rs 117,504 / 4.4 y | Rs 108,712 / 4.8 y | Rs 119,572 / 4.3 y | Rs 114,587 / 4.5 y |
 
-- For this home a flat Rs 50 is a fair stand-in: payback moves by 0.2–0.4 years.
+- For this home a flat Rs 50 is a fair stand-in for the A-1 slabs: payback moves by 0.2–0.4 years (by up to 0.6 years if the home could be protected).
 - **The fixed charge stays.** At 4 kW sanctioned load it is at least Rs 15,576 a year (Rs 275 per kW per month plus GST, more in higher slabs) whatever you import, so big batteries save a little less than a flat rate suggests.
 - **Slabs reward cutting imports below a slab edge:** all units drop to the lower rate. 300 units in a month cost Rs 14,254 with 4 kW sanctioned load; 301 units cost Rs 15,726.
 - **Protected status would be worth about Rs 11,000–14,000 a year** for the 3 kW set-ups above, if homes with net billing can get it (not confirmed).
