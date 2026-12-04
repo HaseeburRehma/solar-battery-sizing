@@ -5,6 +5,7 @@
   "outage_hours": [9, 10, 15, 16, 21, 22],
   "battery_round_trip_efficiency": 0.9,
   "battery_usable_fraction": 0.8,
+  "battery_reserve_fraction": 0.0,
   "inverter_kw": 5,
   "tariff_pkr_per_kwh": 50,
   "export_pkr_per_kwh": 10,

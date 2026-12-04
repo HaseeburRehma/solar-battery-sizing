@@ -18,7 +18,7 @@ Hour-by-hour simulation over each weather year (8,760 hours; 8,784 in 2020). PVG
 3. The battery covers what solar can't.
 4. The rest comes from the grid if it is on, and is unserved if it is off (also capped by the inverter rating).
 
-The battery starts empty and charges only from solar. The bill without solar counts only grid-on hours, since outage hours go dark either way.
+The battery starts empty and charges only from solar. `battery_reserve_fraction` sets how much of the battery is kept for outages while the grid is on: 0 (the default) uses it whenever solar falls short, which cuts the bill most; 1 keeps it for outages only, like a backup reserve on a hybrid inverter. The bill without solar counts only grid-on hours, since outage hours go dark either way.
 
 ## Run
 ```bash
@@ -44,15 +44,17 @@ Python 3 standard library only, no packages to install.
 | 5 kW | 7.5 kWh | 97.9–99.4% | 4.4–4.5 |
 
 - The weather year changes the answer very little (payback within ~0.2 years across 2019–2023).
-- Coverage stops rising after about 7.5 kWh of battery for these outage hours.
+- With the battery used whenever solar falls short (table above), coverage stops rising after about 7.5 kWh, because the battery is often already drained when an evening outage starts.
+- **How the battery is used matters more than its size.** Kept for outages only (`battery_reserve_fraction` = 1), 3 kW + 2.5 kWh covers 98–99% of outage load with a 4.6–4.8 year payback; the trade-off is a smaller bill saving, since the battery no longer shifts solar into the evening.
 - Solar output drops in July–August (monsoon cloud).
-- A first sensitivity test shows that the system price moves the payback far more than the weather does. That's why real local prices are the next step.
+- The example prices are low: they cover panels only, not installation or the inverter. A first test with installed-system prices from local dealer quotes (late 2026) roughly doubled the payback, to 7–9 years. The system price moves the answer far more than the weather does, which is why real local prices are the next step.
 
 ## Limits
 - Example household inputs (see Status).
 - One flat tariff rate; real bills use slabs and a fixed charge per kW of sanctioned load.
 - One daily load shape all year; the same outage hours every day.
 - Battery charges from solar only; no grid (UPS-style) charging yet.
+- The battery follows one fixed rule all year (no forecasting of outages or solar); no limit on charge or discharge rate.
 - Modelled weather (ERA5), not measured on the roof; no shading, dust, panel degradation or battery ageing.
 
 ## To do

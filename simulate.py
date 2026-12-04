@@ -48,7 +48,9 @@ def simulate(pv, load, panel_kw, battery_kwh):
         charge = min(surplus, (usable - soc) / eff)
         soc += charge * eff
         surplus -= charge
-        discharge = min(need, soc * eff)
+        # While the grid is on, keep battery_reserve_fraction of the battery for the next outage.
+        floor = usable * cfg["battery_reserve_fraction"] if grid_on else 0.0
+        discharge = min(need, max(0.0, soc - floor) * eff)
         soc -= discharge / eff
         need -= discharge
         if grid_on:
