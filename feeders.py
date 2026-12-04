@@ -3,7 +3,7 @@
 Input:  data/iesco/iesco_rawalpindi_city_cantt_nov2026.xlsx, from iesco.com.pk/load-shedding (downloaded 4 Dec 2026).
         For each feeder it lists the hours of the day the power is cut at 2, 4, 6, 8, 10 and 12 hours of load-shedding.
 Output: results/feeders.csv (every feeder x level x setup) and results/feeders_summary.csv.
-Prices and tariff below are sourced estimates (Dec 2026), not quotes; the household load is still inputs.json's example.
+Tariff: IESCO A-1 slabs (official). Prices below are sourced estimates (Dec 2026), not quotes; the household load is still inputs.json's example.
 """
 import csv
 import re
@@ -17,7 +17,9 @@ XLSX = "data/iesco/iesco_rawalpindi_city_cantt_nov2026.xlsx"
 LEVELS = [2, 4, 6]  # hours of load-shedding per day to test
 YEAR = 2019  # lowest solar year of 2019-2023
 SOURCED = {
-    "tariff_pkr_per_kwh": 46,      # IESCO A-1 301-400 slab Rs 36.46 (SRO 279(I)/2026) + ~Rs 2.5 adjustments, + 18% GST
+    "tariff_mode": "iesco_a1",     # IESCO A-1 slabs and fixed charges, S.R.O. 279(I)/2026 (rates in inputs.json)
+    "sanctioned_load_kw": 4,       # under 5 kW: slab tariff; also keeps 3 kW of panels within the net-billing cap
+    "protected_allowed": False,    # whether net-billing homes can be "protected" is not confirmed
     "export_pkr_per_kwh": 10,      # net billing for new users from 9 Feb 2026: ~Rs 8-11, contested
     "panel_pkr_per_kw": 110000,    # installed system incl. inverter, ~Rs 95-120k per kW (dealer quotes, late 2026)
     "battery_pkr_per_kwh": 55000,  # LiFePO4, ~Rs 45-65k per kWh (dealer listings, Nov 2026)
@@ -65,7 +67,7 @@ def main():
                 continue
             m.outage.clear()
             m.outage.update(hrs)
-            dark_bill = sum(l for t, l in enumerate(load) if (t % 24) not in m.outage) * m.cfg["tariff_pkr_per_kwh"]
+            dark_bill = m.simulate(pv, load, 0, 0)[3]  # no solar, no battery: outage hours go dark
             bills = {}
             for name, s in SETUPS.items():
                 m.cfg.update(battery_reserve_fraction=s["reserve"], grid_charge_kw=s["grid_kw"])

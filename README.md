@@ -10,6 +10,7 @@ For one home in Rawalpindi with scheduled load-shedding: which panel and battery
 - **Household load:** 12 monthly bills (kWh), spread over each day with a daily load shape.
 - **Outages:** the hours of the day the grid is off. For the feeder test: IESCO's published schedule for Rawalpindi City & Cantt (Nov 2026, 352 feeders), `data/iesco/`, from iesco.com.pk/load-shedding.
 - **Prices:** tariff, export rate, panel and battery cost per kW / kWh.
+- **Tariff:** a flat rate (default), or IESCO's residential tariff A-1 from S.R.O. 279(I)/2026 (iesco.com.pk/tariff-guide): slab rates, fixed charges, time-of-use rates and peak hours (peak hours from a 2025 NEPRA decision: Dec–Feb 17–21 h, Mar–May 18–22 h, Jun–Aug 19–23 h, Sep–Nov 18–22 h).
 
 ## Method
 Hour-by-hour simulation over each weather year (8,760 hours; 8,784 in 2020). PVGIS times are UTC and are shifted to Pakistan time (UTC+5). Each hour:
@@ -19,6 +20,13 @@ Hour-by-hour simulation over each weather year (8,760 hours; 8,784 in 2020). PVG
 4. The rest comes from the grid if it is on, and is unserved if it is off (also capped by the inverter rating).
 
 The battery starts empty. `battery_reserve_fraction` sets how much of the battery is kept for outages while the grid is on: 0 (the default) uses it whenever solar falls short, which cuts the bill most; 1 keeps it for outages only, like a backup reserve on a hybrid inverter. `grid_charge_kw` lets the grid charge the battery, UPS-style, up to that reserve and never beyond it, so the battery is never filled from the grid only to be emptied while the grid is on; `grid_charge_hours` limits this to set hours, like the charging time slots of a hybrid inverter (0 kW, the default, turns it off). The bill without solar counts only grid-on hours, since outage hours go dark either way.
+
+**Bill.** `tariff_mode` "flat" multiplies yearly grid units by one rate. "iesco_a1" bills each month's grid imports as IESCO does:
+- **Under 5 kW sanctioned load:** all units at the rate of the slab reached (IESCO: "only protected residential consumers will be given the benefits of one previous slab"), plus a fixed charge per kW of sanctioned load for that slab (Rs 275–675).
+- **Protected** (this month and the 6 before it at or under 200 units) gets one previous slab at Rs 10.54 / 13.01. Off by default (`protected_allowed`), because no source confirms whether homes with net billing can be protected.
+- **5 kW and above:** time-of-use (Rs 46.85 peak, 34.53 off-peak), fixed charge Rs 675 per kW on half the sanctioned load or the month's maximum demand, whichever is higher.
+- Then per-kWh adjustments (fuel and quarterly, `adjustments_pkr_per_kwh`) and 18% GST. Exports are credited each month at the net-billing rate.
+- `results/sizing.csv` flags sizes with more panels than the sanctioned load, which net billing does not allow.
 
 ## Run
 ```bash
@@ -50,28 +58,42 @@ Python 3 standard library only, no packages to install.
 - Solar output drops in July–August (monsoon cloud).
 - The example prices are low: they cover panels only, not installation or the inverter. A first test with installed-system prices from local dealer quotes (late 2026) roughly doubled the payback, to 7–9 years. The system price moves the answer far more than the weather does, which is why real local prices are the next step.
 
+### Flat rate vs IESCO's real tariff (example home and prices, 2023 weather)
+| Set-up | Flat Rs 50/kWh | A-1 slabs, 4 kW sanctioned | Same, protected allowed | A-1 time-of-use, 6 kW sanctioned |
+|---|---|---|---|---|
+| Yearly bill without solar | Rs 134,082 | Rs 132,680 | Rs 132,680 | Rs 157,255 |
+| 3 kW, no battery: saving / payback | Rs 64,125 / 2.8 y | Rs 68,918 / 2.6 y | Rs 80,625 / 2.2 y | Rs 58,220 / 3.1 y |
+| 3 kW + 5 kWh: saving / payback | Rs 112,798 / 3.6 y | Rs 106,697 / 3.8 y | Rs 120,513 / 3.4 y | Rs 110,744 / 3.7 y |
+| 3 kW + 7.5 kWh: saving / payback | Rs 117,504 / 4.4 y | Rs 108,645 / 4.8 y | Rs 119,530 / 4.3 y | Rs 114,500 / 4.5 y |
+
+- For this home a flat Rs 50 is a fair stand-in: payback moves by 0.2–0.4 years.
+- **The fixed charge stays.** At 4 kW sanctioned load it is at least Rs 15,576 a year (Rs 275 per kW per month plus GST, more in higher slabs) whatever you import, so big batteries save a little less than a flat rate suggests.
+- **Slabs reward cutting imports below a slab edge:** all units drop to the lower rate. 300 units in a month cost Rs 14,254 with 4 kW sanctioned load; 301 units cost Rs 15,726.
+- **Protected status would be worth about Rs 11,000–14,000 a year,** if homes with net billing can get it (not confirmed).
+- **A sanctioned load of 5 kW or more moves the home to time-of-use,** whose fixed charge raises the bill even without solar. Net billing allows panels up to the sanctioned load, so bigger systems can mean this tariff.
+
 ## Test on real outage schedules (IESCO, Nov 2026)
-`feeders.py` runs four set-ups on every one of the 352 feeders in IESCO's Rawalpindi City & Cantt schedule, at 2, 4 and 6 hours of load-shedding a day. It uses the 2019 weather (the lowest solar year), a tariff of Rs 46/kWh (IESCO 301–400 unit slab, SRO 279(I)/2026, plus adjustments and 18% GST), an export rate of Rs 10/kWh (net billing since Feb 2026) and dealer prices from late 2026 (installed system ~Rs 110k per kW of panels, LiFePO4 ~Rs 55k per kWh). A UPS without solar is assumed to cost 2.5 kWh of battery plus Rs 60k (not sourced). The household load is still the example.
+`feeders.py` runs four set-ups on every one of the 352 feeders in IESCO's Rawalpindi City & Cantt schedule, at 2, 4 and 6 hours of load-shedding a day. It uses the 2019 weather (the lowest solar year), IESCO's A-1 tariff for a home with 4 kW sanctioned load (slabs and fixed charges, Rs 2.5/kWh adjustments, 18% GST, not protected), an export rate of Rs 10/kWh (net billing since Feb 2026) and dealer prices from late 2026 (installed system ~Rs 110k per kW of panels, LiFePO4 ~Rs 55k per kWh). A UPS without solar is assumed to cost 2.5 kWh of battery plus Rs 60k (not sourced). The household load is still the example.
 
 Median over the feeders, 2 hours a day:
 
 | Set-up | Outage load covered (worst / median feeder) | Saving vs. no UPS | Saving vs. a UPS | Payback of the extra cost over a UPS |
 |---|---|---|---|---|
-| UPS only, 2.5 kWh, grid charging | 99.9% / 100% | −Rs 11,519 (costs money to run) | – | – |
-| 3 kW solar, no battery | 12.3% / 49.7% | Rs 82,565 | Rs 96,361 | 1.4 years |
-| 3 kW + 2.5 kWh kept for outages, grid charging at night | 99.9% / 100% | Rs 75,808 | Rs 88,872 | 3.0 years |
-| 3 kW + 5 kWh used whenever needed | 58.4% / 73.2% | Rs 125,496 | Rs 139,368 | 2.9 years |
+| UPS only, 2.5 kWh, grid charging | 99.9% / 100% | −Rs 15,176 (costs money to run) | – | – |
+| 3 kW solar, no battery | 12.3% / 49.7% | Rs 92,671 | Rs 110,805 | 1.2 years |
+| 3 kW + 2.5 kWh kept for outages, grid charging at night | 99.9% / 100% | Rs 86,695 | Rs 103,168 | 2.6 years |
+| 3 kW + 5 kWh used whenever needed | 58.4% / 73.2% | Rs 134,710 | Rs 152,072 | 2.7 years |
 
 At 4 and 6 hours a day the coverage results hold. Savings against "no UPS" shrink as outages get longer, because keeping the lights on during more hours costs electricity that the dark home never bought; against a UPS, the solar savings stay about the same (battery kept for outages) or grow (battery used whenever needed). Full table: `results/feeders_summary.csv`.
 
 What the real schedules show:
 - **IESCO cuts power in one-hour blocks spread over the day,** so a small battery kept for outages and topped up from the grid covers them on every feeder. The example's two-hour evening block is harsher than the real schedule.
-- **Which baseline you compare with changes the story.** Against a home that already has a UPS, adding 3 kW of solar pays back its extra cost in about 3 years at every load-shedding level tested.
+- **Which baseline you compare with changes the story.** Against a home that already has a UPS, adding 3 kW of solar pays back its extra cost in 2.5–2.7 years at every load-shedding level tested (the battery set-ups; solar alone 1.0–1.2 years, but it keeps only part of the outage hours lit).
 - **Grid charging needs a time slot.** Allowed at all hours, the grid refills the battery overnight and next day's solar gets exported at Rs 10 instead of stored: with example inputs (3 kW + 5 kWh, reserve 1) this cost ~Rs 22,000–23,000 a year compared with charging only from 17:00 to 20:00.
 
 ## Limits
 - Example household inputs (see Status).
-- One flat tariff rate; real bills use slabs and a fixed charge per kW of sanctioned load.
+- Tariff: maximum demand for the time-of-use fixed charge is taken from hourly averages (meters use 30-minute peaks, so it is underestimated); lifeline rates, late-payment surcharges and income tax on bills are not modelled; protected status assumes the same use pattern every year; net-billing credit is assumed to offset the bill month by month.
 - One daily load shape all year; the same outage hours every day.
 - **Solar without a battery is assumed to run during outages.** That needs a hybrid inverter with backup output; an ordinary on-grid inverter switches off when the grid goes down, so its outage coverage is zero.
 - Grid charging follows fixed hours; no forecasting of outages or solar.
@@ -80,12 +102,12 @@ What the real schedules show:
 
 ## To do
 - Real inputs: 12 months of bills, a two-week outage log, current tariff and export rate, two local price quotes.
-- Tariff slabs and the fixed charge per kW of sanctioned load.
+- A summer and a winter daily load shape (AC vs no AC).
 - Separate cost lines for panels, inverter, battery and installation.
 - A short written report.
 
 ## Authorship
-By Haseeb Ur Rehman. The code (model, grid charging, feeder test) was written with the help of an AI coding assistant.
+By Haseeb Ur Rehman. The code (model, grid charging, tariff, feeder test) was written with the help of an AI coding assistant.
 
 ## Licence
 Code: MIT, Haseeb Ur Rehman, 2026. Solar data: PVGIS © European Union, reused with attribution.
