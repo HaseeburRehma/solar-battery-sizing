@@ -82,7 +82,8 @@ def yearly_bill(units, peak_units, max_kw, exported):
     return total
 
 
-def simulate(pv, load, panel_kw, battery_kwh):
+def simulate(pv, load, panel_kw, battery_kwh, trace=None):
+    """trace: an optional list; gets the battery's stored kWh at the end of every hour."""
     usable = battery_kwh * cfg["battery_usable_fraction"]
     soc = 0.0  # start empty so a battery alone can't look like a saving
     bought = sold = unserved = outage_load = 0.0
@@ -122,6 +123,8 @@ def simulate(pv, load, panel_kw, battery_kwh):
         else:
             outage_load += load[t]
             unserved += need + max(0.0, load[t] - cfg["inverter_kw"])
+        if trace is not None:
+            trace.append(soc)
     covered = 1 - unserved / outage_load if outage_load else 1.0
     bill = yearly_bill(units, peak_units, max_kw, exported)
     capex = panel_kw * cfg["panel_pkr_per_kw"] + battery_kwh * cfg["battery_pkr_per_kwh"]
