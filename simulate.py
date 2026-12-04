@@ -13,6 +13,7 @@ import os
 YEARS = range(2019, 2024)
 cfg = json.load(open("inputs.json"))
 outage = set(cfg["outage_hours"])
+grid_hours = set(cfg["grid_charge_hours"])
 eff = cfg["battery_round_trip_efficiency"] ** 0.5  # split loss between charge and discharge
 
 
@@ -54,7 +55,13 @@ def simulate(pv, load, panel_kw, battery_kwh):
         soc -= discharge / eff
         need -= discharge
         if grid_on:
-            bought += need
+            # UPS-style charging: the grid tops the battery up to the reserve, never beyond it,
+            # so the battery is never filled from the grid only to be emptied while the grid is on.
+            # Only in grid_charge_hours, like the charging time slots of a hybrid inverter.
+            rate = cfg["grid_charge_kw"] if (t % 24) in grid_hours else 0.0
+            grid_charge = min(rate, max(0.0, floor - soc) / eff)
+            soc += grid_charge * eff
+            bought += need + grid_charge
             sold += surplus
         else:
             outage_load += load[t]
@@ -65,39 +72,44 @@ def simulate(pv, load, panel_kw, battery_kwh):
     return covered, bought, sold, yearly_bill, capex
 
 
-os.makedirs("results", exist_ok=True)
-rows = []
-for year in YEARS:
-    pv, load = read_pv(year), build_load(year)
-    assert len(load) == len(pv), (year, len(load), len(pv))
-    # Without solar you only buy power while the grid is on; outage hours simply go dark.
-    baseline_bill = sum(l for t, l in enumerate(load) if (t % 24) not in outage) * cfg["tariff_pkr_per_kwh"]
-    for p in cfg["panel_sizes_kw"]:
-        for b in cfg["battery_sizes_kwh"]:
-            covered, bought, sold, bill, capex = simulate(pv, load, p, b)
-            saving = baseline_bill - bill
-            payback = round(capex / saving, 1) if saving >= 1 and capex > 0 else ""
-            rows.append([year, p, b, round(100 * covered, 1), round(bought), round(sold),
-                         round(bill), round(saving), round(capex), payback])
-    print(f"{year}: load {sum(load):.0f} kWh, PV yield {sum(pv):.0f} kWh per kWp")
+def main():
+    os.makedirs("results", exist_ok=True)
+    rows = []
+    for year in YEARS:
+        pv, load = read_pv(year), build_load(year)
+        assert len(load) == len(pv), (year, len(load), len(pv))
+        # Without solar you only buy power while the grid is on; outage hours simply go dark.
+        baseline_bill = sum(l for t, l in enumerate(load) if (t % 24) not in outage) * cfg["tariff_pkr_per_kwh"]
+        for p in cfg["panel_sizes_kw"]:
+            for b in cfg["battery_sizes_kwh"]:
+                covered, bought, sold, bill, capex = simulate(pv, load, p, b)
+                saving = baseline_bill - bill
+                payback = round(capex / saving, 1) if saving >= 1 and capex > 0 else ""
+                rows.append([year, p, b, round(100 * covered, 1), round(bought), round(sold),
+                             round(bill), round(saving), round(capex), payback])
+        print(f"{year}: load {sum(load):.0f} kWh, PV yield {sum(pv):.0f} kWh per kWp")
 
-with open("results/sizing.csv", "w", newline="") as f:
-    w = csv.writer(f)
-    w.writerow(["year", "panel_kw", "battery_kwh", "outage_load_covered_pct", "grid_kwh_bought",
-                "kwh_exported", "yearly_bill_pkr", "saving_vs_no_solar_pkr", "capex_pkr", "payback_years"])
-    w.writerows(rows)
+    with open("results/sizing.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["year", "panel_kw", "battery_kwh", "outage_load_covered_pct", "grid_kwh_bought",
+                    "kwh_exported", "yearly_bill_pkr", "saving_vs_no_solar_pkr", "capex_pkr", "payback_years"])
+        w.writerows(rows)
 
-# Spread over the weather years: size for the worst year, not the average one.
-with open("results/spread.csv", "w", newline="") as f:
-    w = csv.writer(f)
-    w.writerow(["panel_kw", "battery_kwh", "covered_pct_worst", "covered_pct_best",
-                "payback_years_best", "payback_years_worst"])
-    for p in cfg["panel_sizes_kw"]:
-        for b in cfg["battery_sizes_kwh"]:
-            same = [r for r in rows if r[1] == p and r[2] == b]
-            cov = [r[3] for r in same]
-            pay = [r[9] for r in same if r[9] != ""]
-            w.writerow([p, b, min(cov), max(cov),
-                        min(pay) if len(pay) == len(same) else "",
-                        max(pay) if len(pay) == len(same) else ""])
-print("Wrote results/sizing.csv and results/spread.csv")
+    # Spread over the weather years: size for the worst year, not the average one.
+    with open("results/spread.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["panel_kw", "battery_kwh", "covered_pct_worst", "covered_pct_best",
+                    "payback_years_best", "payback_years_worst"])
+        for p in cfg["panel_sizes_kw"]:
+            for b in cfg["battery_sizes_kwh"]:
+                same = [r for r in rows if r[1] == p and r[2] == b]
+                cov = [r[3] for r in same]
+                pay = [r[9] for r in same if r[9] != ""]
+                w.writerow([p, b, min(cov), max(cov),
+                            min(pay) if len(pay) == len(same) else "",
+                            max(pay) if len(pay) == len(same) else ""])
+    print("Wrote results/sizing.csv and results/spread.csv")
+
+
+if __name__ == "__main__":
+    main()
