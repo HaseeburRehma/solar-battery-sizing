@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380" font-family="Arial, sans-serif">
+<rect width="640" height="380" fill="#fff"/>
+<text x="64" y="24" font-size="15" font-weight="bold" fill="#1f2328">Solar output of 1 kW of panels in Rawalpindi, by month</text>
+<line x1="64" x2="550" y1="324.0" y2="324.0" stroke="#d8dee4"/>
+<text x="56" y="328.0" font-size="11" fill="#59636e" text-anchor="end">0</text>
+<line x1="64" x2="550" y1="262.6666666666667" y2="262.6666666666667" stroke="#d8dee4"/>
+<text x="56" y="266.6666666666667" font-size="11" fill="#59636e" text-anchor="end">40</text>
+<line x1="64" x2="550" y1="201.33333333333334" y2="201.33333333333334" stroke="#d8dee4"/>
+<text x="56" y="205.33333333333334" font-size="11" fill="#59636e" text-anchor="end">80</text>
+<line x1="64" x2="550" y1="140.0" y2="140.0" stroke="#d8dee4"/>
+<text x="56" y="144.0" font-size="11" fill="#59636e" text-anchor="end">120</text>
+<line x1="64" x2="550" y1="78.66666666666669" y2="78.66666666666669" stroke="#d8dee4"/>
+<text x="56" y="82.66666666666669" font-size="11" fill="#59636e" text-anchor="end">160</text>
+<text x="64.0" y="342" font-size="11" fill="#59636e" text-anchor="middle">Jan</text>
+<text x="108.18181818181819" y="342" font-size="11" fill="#59636e" text-anchor="middle">Feb</text>
+<text x="152.36363636363637" y="342" font-size="11" fill="#59636e" text-anchor="middle">Mar</text>
+<text x="196.54545454545453" y="342" font-size="11" fill="#59636e" text-anchor="middle">Apr</text>
+<text x="240.72727272727272" y="342" font-size="11" fill="#59636e" text-anchor="middle">May</text>
+<text x="284.9090909090909" y="342" font-size="11" fill="#59636e" text-anchor="middle">Jun</text>
+<text x="329.09090909090907" y="342" font-size="11" fill="#59636e" text-anchor="middle">Jul</text>
+<text x="373.27272727272725" y="342" font-size="11" fill="#59636e" text-anchor="middle">Aug</text>
+<text x="417.45454545454544" y="342" font-size="11" fill="#59636e" text-anchor="middle">Sep</text>
+<text x="461.6363636363637" y="342" font-size="11" fill="#59636e" text-anchor="middle">Oct</text>
+<text x="505.8181818181818" y="342" font-size="11" fill="#59636e" text-anchor="middle">Nov</text>
+<text x="550.0" y="342" font-size="11" fill="#59636e" text-anchor="middle">Dec</text>
+<text x="307.0" y="368" font-size="12" fill="#59636e" text-anchor="middle">Month</text>
+<text x="16" y="186.0" font-size="12" fill="#59636e" text-anchor="middle" transform="rotate(-90 16 186.0)">kWh per month</text>
+<polygon points="64.0,197.1 108.2,179.1 152.4,122.3 196.5,93.5 240.7,74.5 284.9,83.5 329.1,107.0 373.3,113.9 417.5,139.4 461.6,149.4 505.8,187.7 550.0,204.8 550.0,214.2 505.8,215.8 461.6,165.6 417.5,155.6 373.3,158.4 329.1,170.7 284.9,95.5 240.7,94.3 196.5,111.2 152.4,162.2 108.2,204.6 64.0,225.0" fill="#9ecae1" fill-opacity="0.55"/>
+<polyline points="64.0,215.9 108.2,186.8 152.4,145.4 196.5,106.1 240.7,81.5 284.9,89.1 329.1,134.6 373.3,133.4 417.5,147.7 461.6,158.5 505.8,202.1 550.0,208.6" fill="none" stroke="#2171b5" stroke-width="2" stroke-linejoin="round"/>
+<text x="560.0" y="212.6161852" font-size="11" fill="#1f2328">5-year mean</text>
+<text x="284.9090909090909" y="73.51986600000023" font-size="11" fill="#59636e" text-anchor="middle">shaded: lowest to highest year</text>
+</svg>

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380" font-family="Arial, sans-serif">
+<rect width="640" height="380" fill="#fff"/>
+<text x="64" y="24" font-size="15" font-weight="bold" fill="#1f2328">Share of outage-hour load covered (worst weather year, 2019–2023)</text>
+<line x1="64" x2="550" y1="324.0" y2="324.0" stroke="#d8dee4"/>
+<text x="56" y="328.0" font-size="11" fill="#59636e" text-anchor="end">0%</text>
+<line x1="64" x2="550" y1="268.8" y2="268.8" stroke="#d8dee4"/>
+<text x="56" y="272.8" font-size="11" fill="#59636e" text-anchor="end">20%</text>
+<line x1="64" x2="550" y1="213.6" y2="213.6" stroke="#d8dee4"/>
+<text x="56" y="217.6" font-size="11" fill="#59636e" text-anchor="end">40%</text>
+<line x1="64" x2="550" y1="158.4" y2="158.4" stroke="#d8dee4"/>
+<text x="56" y="162.4" font-size="11" fill="#59636e" text-anchor="end">60%</text>
+<line x1="64" x2="550" y1="103.19999999999999" y2="103.19999999999999" stroke="#d8dee4"/>
+<text x="56" y="107.19999999999999" font-size="11" fill="#59636e" text-anchor="end">80%</text>
+<line x1="64" x2="550" y1="48.0" y2="48.0" stroke="#d8dee4"/>
+<text x="56" y="52.0" font-size="11" fill="#59636e" text-anchor="end">100%</text>
+<text x="64.0" y="342" font-size="11" fill="#59636e" text-anchor="middle">0</text>
+<text x="145.0" y="342" font-size="11" fill="#59636e" text-anchor="middle">2.5</text>
+<text x="226.0" y="342" font-size="11" fill="#59636e" text-anchor="middle">5</text>
+<text x="307.0" y="342" font-size="11" fill="#59636e" text-anchor="middle">7.5</text>
+<text x="388.0" y="342" font-size="11" fill="#59636e" text-anchor="middle">10</text>
+<text x="550.0" y="342" font-size="11" fill="#59636e" text-anchor="middle">15</text>
+<text x="307.0" y="368" font-size="12" fill="#59636e" text-anchor="middle">Battery size (kWh)</text>
+<text x="16" y="186.0" font-size="12" fill="#59636e" text-anchor="middle" transform="rotate(-90 16 186.0)">Covered (%)</text>
+<polyline points="64.0,192.9 145.0,175.2 226.0,140.2 307.0,131.9 388.0,131.4 550.0,131.1" fill="none" stroke="#9ecae1" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="64.0" cy="192.9" r="4" fill="#9ecae1" stroke="#fff" stroke-width="2"/>
+<circle cx="145.0" cy="175.2" r="4" fill="#9ecae1" stroke="#fff" stroke-width="2"/>
+<circle cx="226.0" cy="140.2" r="4" fill="#9ecae1" stroke="#fff" stroke-width="2"/>
+<circle cx="307.0" cy="131.9" r="4" fill="#9ecae1" stroke="#fff" stroke-width="2"/>
+<circle cx="388.0" cy="131.4" r="4" fill="#9ecae1" stroke="#fff" stroke-width="2"/>
+<circle cx="550.0" cy="131.1" r="4" fill="#9ecae1" stroke="#fff" stroke-width="2"/>
+<polyline points="64.0,184.6 145.0,171.9 226.0,124.7 307.0,69.5 388.0,68.4 550.0,68.1" fill="none" stroke="#6baed6" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="64.0" cy="184.6" r="4" fill="#6baed6" stroke="#fff" stroke-width="2"/>
+<circle cx="145.0" cy="171.9" r="4" fill="#6baed6" stroke="#fff" stroke-width="2"/>
+<circle cx="226.0" cy="124.7" r="4" fill="#6baed6" stroke="#fff" stroke-width="2"/>
+<circle cx="307.0" cy="69.5" r="4" fill="#6baed6" stroke="#fff" stroke-width="2"/>
+<circle cx="388.0" cy="68.4" r="4" fill="#6baed6" stroke="#fff" stroke-width="2"/>
+<circle cx="550.0" cy="68.1" r="4" fill="#6baed6" stroke="#fff" stroke-width="2"/>
+<polyline points="64.0,181.9 145.0,170.0 226.0,117.0 307.0,59.3 388.0,58.2 550.0,57.7" fill="none" stroke="#4292c6" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="64.0" cy="181.9" r="4" fill="#4292c6" stroke="#fff" stroke-width="2"/>
+<circle cx="145.0" cy="170.0" r="4" fill="#4292c6" stroke="#fff" stroke-width="2"/>
+<circle cx="226.0" cy="117.0" r="4" fill="#4292c6" stroke="#fff" stroke-width="2"/>
+<circle cx="307.0" cy="59.3" r="4" fill="#4292c6" stroke="#fff" stroke-width="2"/>
+<circle cx="388.0" cy="58.2" r="4" fill="#4292c6" stroke="#fff" stroke-width="2"/>
+<circle cx="550.0" cy="57.7" r="4" fill="#4292c6" stroke="#fff" stroke-width="2"/>
+<polyline points="64.0,180.5 145.0,168.9 226.0,111.5 307.0,53.8 388.0,53.5 550.0,51.3" fill="none" stroke="#2171b5" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="64.0" cy="180.5" r="4" fill="#2171b5" stroke="#fff" stroke-width="2"/>
+<circle cx="145.0" cy="168.9" r="4" fill="#2171b5" stroke="#fff" stroke-width="2"/>
+<circle cx="226.0" cy="111.5" r="4" fill="#2171b5" stroke="#fff" stroke-width="2"/>
+<circle cx="307.0" cy="53.8" r="4" fill="#2171b5" stroke="#fff" stroke-width="2"/>
+<circle cx="388.0" cy="53.5" r="4" fill="#2171b5" stroke="#fff" stroke-width="2"/>
+<circle cx="550.0" cy="51.3" r="4" fill="#2171b5" stroke="#fff" stroke-width="2"/>
+<polyline points="64.0,179.4 145.0,168.3 226.0,107.6 307.0,51.6 388.0,51.0 550.0,50.5" fill="none" stroke="#08306b" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="64.0" cy="179.4" r="4" fill="#08306b" stroke="#fff" stroke-width="2"/>
+<circle cx="145.0" cy="168.3" r="4" fill="#08306b" stroke="#fff" stroke-width="2"/>
+<circle cx="226.0" cy="107.6" r="4" fill="#08306b" stroke="#fff" stroke-width="2"/>
+<circle cx="307.0" cy="51.6" r="4" fill="#08306b" stroke="#fff" stroke-width="2"/>
+<circle cx="388.0" cy="51.0" r="4" fill="#08306b" stroke="#fff" stroke-width="2"/>
+<circle cx="550.0" cy="50.5" r="4" fill="#08306b" stroke="#fff" stroke-width="2"/>
+<text x="560" y="54.5" font-size="11" fill="#1f2328">6 kW panels</text>
+<text x="560" y="68.5" font-size="11" fill="#1f2328">5 kW panels</text>
+<text x="560" y="82.5" font-size="11" fill="#1f2328">4 kW panels</text>
+<text x="560" y="96.5" font-size="11" fill="#1f2328">3 kW panels</text>
+<text x="560" y="135.1" font-size="11" fill="#1f2328">2 kW panels</text>
+</svg>

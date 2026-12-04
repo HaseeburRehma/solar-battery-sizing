@@ -1,0 +1,15 @@
+{
+  "_note": "EXAMPLE VALUES. Replace every one with your own: monthly units from your last 12 IESCO bills, your area's real load-shedding hours, current tariffs and local prices. Write down where each number came from in README.md.",
+  "monthly_kwh": [180, 160, 200, 280, 380, 450, 470, 460, 400, 290, 200, 180],
+  "daily_shape": [2, 2, 2, 2, 2, 3, 4, 5, 4, 3, 3, 3, 4, 4, 4, 4, 4, 5, 7, 8, 8, 7, 5, 3],
+  "outage_hours": [9, 10, 15, 16, 21, 22],
+  "battery_round_trip_efficiency": 0.9,
+  "battery_usable_fraction": 0.8,
+  "inverter_kw": 5,
+  "tariff_pkr_per_kwh": 50,
+  "export_pkr_per_kwh": 10,
+  "panel_pkr_per_kw": 60000,
+  "battery_pkr_per_kwh": 45000,
+  "panel_sizes_kw": [0, 2, 3, 4, 5, 6],
+  "battery_sizes_kwh": [0, 2.5, 5, 7.5, 10, 15]
+}

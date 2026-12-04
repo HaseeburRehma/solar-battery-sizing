@@ -1,0 +1,6 @@
+.DS_Store
+__pycache__/
+# private working notes, not published
+NOTES.md
+REPORT_TEMPLATE.md
+INPUT_SOURCES.md
