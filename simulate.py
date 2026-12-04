@@ -71,6 +71,7 @@ def yearly_bill(units, peak_units, max_kw, exported):
     if cfg["tariff_mode"] == "flat":
         return sum(units) * cfg["tariff_pkr_per_kwh"] - sum(exported) * cfg["export_pkr_per_kwh"]
     top_protected = cfg["a1_protected_slabs"][-1][0]
+    units = [round(u) for u in units]  # the meter bills whole units, so 300.4 units stays in the 201-300 slab
     total = 0.0
     for m in range(12):
         # Protected: this month and the 6 before it all at or under 200 units. The year wraps round

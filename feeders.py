@@ -21,7 +21,8 @@ SOURCED = {
     "sanctioned_load_kw": 4,       # under 5 kW: slab tariff; also keeps 3 kW of panels within the net-billing cap
     "protected_allowed": False,    # whether net-billing homes can be "protected" is not confirmed
     "export_pkr_per_kwh": 10,      # net billing for new users from 9 Feb 2026: ~Rs 8-11, contested
-    "panel_pkr_per_kw": 110000,    # installed system incl. inverter, ~Rs 95-120k per kW (dealer quotes, late 2026)
+    # Every set-up here keeps power on during outages, so it needs a hybrid inverter (an on-grid one switches off):
+    "panel_pkr_per_kw": 165000,    # installed hybrid system incl. inverter, ~Rs 150-180k per kW (dealer quotes, late 2026)
     "battery_pkr_per_kwh": 55000,  # LiFePO4, ~Rs 45-65k per kWh (dealer listings, Nov 2026)
 }
 UPS_CHARGER_PKR = 60000  # ASSUMPTION: a home UPS/charger without solar; not sourced
