@@ -4,6 +4,7 @@ Input:  data/iesco/iesco_rawalpindi_city_cantt_nov2026.xlsx, from iesco.com.pk/l
         For each feeder it lists the hours of the day the power is cut at 2, 4, 6, 8, 10 and 12 hours of load-shedding.
 Output: results/feeders.csv (every feeder x level x setup) and results/feeders_summary.csv.
 Tariff: IESCO A-1 slabs (official). Prices below are sourced estimates (Dec 2026), not quotes; the household load is still inputs.json's example.
+With --inputs, your own file is used as it is (tariff, sanctioned load, export rate, prices); only its outage hours are replaced.
 """
 import argparse
 import csv
@@ -78,7 +79,8 @@ def main():
     ap.add_argument("--feeder", help="only feeders whose name or code contains this text; prints, writes no files")
     args = ap.parse_args()
     m.load_inputs(args.inputs)
-    m.cfg.update(SOURCED)
+    if os.path.abspath(args.inputs) == os.path.join(m.HERE, "inputs.json"):
+        m.cfg.update(SOURCED)  # the example file: use the sourced tariff and prices, not its placeholders
     pv, load = m.read_pv(YEAR), m.build_load(YEAR)
     feeders = read_schedule(XLSX)
     if args.feeder:
@@ -105,7 +107,8 @@ def main():
         for r in rows:
             print(f"{r['feeder']} ({r['grid']}) {r['level_h']}h, off at {r['outage_hours']}: {r['setup']:38s} "
                   f"covered {r['outage_covered_pct']:5.1f}% | bill Rs {r['yearly_bill_pkr']:>8,} | "
-                  f"saving vs dark Rs {r['saving_vs_dark_pkr']:>8,} | vs UPS Rs {r['saving_vs_ups_pkr']:>8,}")
+                  f"saving vs dark Rs {r['saving_vs_dark_pkr']:>8,} | vs UPS Rs {r['saving_vs_ups_pkr']:>8,} | "
+                  f"cost Rs {r['capex_pkr']:>9,}")
         return
     with open(os.path.join(m.HERE, "results", "feeders.csv"), "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
@@ -113,6 +116,7 @@ def main():
         w.writerows(rows)
 
     summary = []
+    ups_capex = next(r["capex_pkr"] for r in rows if r["setup"] == "ups_only_2.5kWh")
     for lvl in LEVELS:
         for name in SETUPS:
             sel = [r for r in rows if r["level_h"] == lvl and r["setup"] == name]
@@ -120,7 +124,7 @@ def main():
             sav = statistics.median(r["saving_vs_dark_pkr"] for r in sel)
             sav_ups = statistics.median(r["saving_vs_ups_pkr"] for r in sel)
             capex = sel[0]["capex_pkr"]
-            extra = capex - (SETUPS["ups_only_2.5kWh"]["battery"] * SOURCED["battery_pkr_per_kwh"] + UPS_CHARGER_PKR)
+            extra = capex - ups_capex
             summary.append({"level_h": lvl, "setup": name, "feeders": len(sel),
                             "covered_pct_worst": min(cov), "covered_pct_median": statistics.median(cov),
                             "median_saving_vs_dark_pkr": round(sav), "median_saving_vs_ups_pkr": round(sav_ups),

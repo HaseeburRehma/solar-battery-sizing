@@ -42,6 +42,7 @@ Your own home: copy `inputs.json` to e.g. `my_home.json`, put in your numbers, t
 python3 simulate.py --inputs my_home.json --out results_my_home
 python3 feeders.py --inputs my_home.json --feeder BANNI   # your feeder's name from the bill; prints, writes no files
 ```
+With `--inputs`, `feeders.py` uses your file's tariff, sanctioned load, export rate and prices as they are (set `tariff_mode` to `iesco_a1` for the real IESCO bill); only the outage hours come from the schedule. Without it, the example load runs with the sourced A-1 tariff and dealer prices described below.
 Every input is checked first, and a mistake is reported in plain words (e.g. "monthly_kwh: needs 12 numbers of at least 0"). `feeders.py` simulates each distinct schedule once (352 feeders share 22 schedules across the three levels), so the full run takes a few seconds.
 
 - `results/sizing.csv`: one row per weather year × panel size × battery size: outage load covered, kWh bought and exported, yearly bill, saving, cost, payback.
