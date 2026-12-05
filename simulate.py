@@ -67,6 +67,12 @@ def check_inputs(c):
         problems.append('tariff_mode: needs "flat" or "iesco_a1"')
     if not isinstance(c["protected_allowed"], bool):
         problems.append("protected_allowed: needs true or false")
+    # Optional: "metering" is "net_billing" (the 2026 rule, default) or "net_metering" (the old rule, still
+    # held by homes whose contract predates 9 Feb 2026), which also needs net_metering_excess_pkr_per_kwh.
+    if c.get("metering", "net_billing") not in ("net_billing", "net_metering"):
+        problems.append('metering: needs "net_billing" or "net_metering"')
+    elif c.get("metering") == "net_metering" and not num(c.get("net_metering_excess_pkr_per_kwh")):
+        problems.append("net_metering_excess_pkr_per_kwh: needs a number of at least 0 when metering is net_metering")
     for key, n in [("a1_slabs", None), ("a1_protected_slabs", 2)]:
         slabs = c[key]
         tops = [s[0] for s in slabs[:-1]] if isinstance(slabs, list) else []
@@ -151,9 +157,26 @@ def a1_month_bill(units, peak_units, max_kw, protected):
 
 
 def yearly_bill(units, peak_units, max_kw, exported):
-    """Sum of 12 monthly bills; exports are credited each month at the net-billing rate (no GST on the credit)."""
+    """Sum of 12 monthly bills; exports are credited each month (no GST on the credit).
+
+    Net billing (default): every imported unit is billed, every exported unit earns export_pkr_per_kwh.
+    Net metering (old rule): exported units first cancel imported units of the same month, and only the excess
+    earns net_metering_excess_pkr_per_kwh. Exports happen in daylight, before the evening peak, so they cancel
+    off-peak units first (only matters for time-of-use at 5 kW and above).
+    """
+    rate = cfg["export_pkr_per_kwh"]
+    if cfg.get("metering", "net_billing") == "net_metering":
+        rate = cfg["net_metering_excess_pkr_per_kwh"]
+        net_units, net_peak, excess = [], [], []
+        for u, p, e in zip(units, peak_units, exported):
+            offpeak = u - p
+            rest = max(0.0, e - offpeak)  # exports left after cancelling off-peak units
+            net_peak.append(max(0.0, p - rest))
+            net_units.append(max(0.0, offpeak - e) + net_peak[-1])
+            excess.append(max(0.0, rest - p))
+        units, peak_units, exported = net_units, net_peak, excess
     if cfg["tariff_mode"] == "flat":
-        return sum(units) * cfg["tariff_pkr_per_kwh"] - sum(exported) * cfg["export_pkr_per_kwh"]
+        return sum(units) * cfg["tariff_pkr_per_kwh"] - sum(exported) * rate
     top_protected = cfg["a1_protected_slabs"][-1][0]
     units = [round(u) for u in units]  # the meter bills whole units, so 300.4 units stays in the 201-300 slab
     total = 0.0
@@ -162,7 +185,7 @@ def yearly_bill(units, peak_units, max_kw, exported):
         # (January looks back at July-December), i.e. the same use pattern every year.
         protected = (cfg["protected_allowed"] and cfg["sanctioned_load_kw"] < 5
                      and all(units[(m - k) % 12] <= top_protected for k in range(7)))
-        total += a1_month_bill(units[m], peak_units[m], max_kw[m], protected) - exported[m] * cfg["export_pkr_per_kwh"]
+        total += a1_month_bill(units[m], peak_units[m], max_kw[m], protected) - exported[m] * rate
     return total
 
 

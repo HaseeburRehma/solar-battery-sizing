@@ -9,7 +9,7 @@ For one home in Rawalpindi with scheduled load-shedding: which panel and battery
 - **Solar:** hourly output of 1 kWp for 2019–2023 at 33.6 N, 73.05 E from PVGIS (European Commission, Joint Research Centre), ERA5 database, 14% system loss. Yearly yield per kWp: 2019 1,317 · 2020 1,348 · 2021 1,394 · 2022 1,358 · 2023 1,360 kWh. Files: `data/pvgis_rawalpindi_<year>_1kwp.json`. Source: PVGIS © European Union.
 - **Household load:** 12 monthly bills (kWh), spread over each day with a daily load shape.
 - **Outages:** the hours of the day the grid is off. For the feeder test: IESCO's published schedule for Rawalpindi City & Cantt (Nov 2026, 352 feeders), `data/iesco/`, from iesco.com.pk/load-shedding.
-- **Prices:** tariff, export rate, panel and battery cost per kW / kWh.
+- **Prices:** tariff, export rate, panel and battery cost per kW / kWh. Net metering vs net billing: Prosumer Regulations 2026 (NEPRA, in force 9 Feb 2026), as reported by Dawn and Profit, 10 Feb 2026.
 - **Tariff:** a flat rate (default), or IESCO's residential tariff A-1 from S.R.O. 279(I)/2026 (iesco.com.pk/tariff-guide): slab rates, fixed charges, time-of-use rates and peak hours (peak hours from a 2025 NEPRA decision: Dec–Feb 17–21 h, Mar–May 18–22 h, Jun–Aug 19–23 h, Sep–Nov 18–22 h).
 
 ## Method
@@ -26,6 +26,7 @@ The battery starts empty. `battery_reserve_fraction` sets how much of the batter
 - **Protected** (this month and the 6 before it at or under 200 units) gets one previous slab at Rs 10.54 / 13.01. Off by default (`protected_allowed`), because no source confirms whether homes with net billing can be protected.
 - **5 kW and above:** time-of-use (Rs 46.85 peak, 34.53 off-peak), fixed charge Rs 675 per kW on half the sanctioned load or the month's maximum demand, whichever is higher.
 - Then per-kWh adjustments (fuel and quarterly, `adjustments_pkr_per_kwh`) and 18% GST. Exports are credited each month at the net-billing rate.
+- `metering` (optional): "net_billing" (default, the rule for new users since 9 Feb 2026) or "net_metering" (the old rule, kept by homes with an older contract until it ends): exported units cancel imported units of the same month, and only the excess earns `net_metering_excess_pkr_per_kwh`.
 - `results/sizing.csv` flags sizes with more panels than the sanctioned load, which net billing does not allow.
 
 ## Run
@@ -33,6 +34,7 @@ The battery starts empty. `battery_reserve_fraction` sets how much of the batter
 python3 simulate.py   # writes results/sizing.csv and results/spread.csv
 python3 charts.py     # writes results/coverage.svg and results/monthly_pv.svg
 python3 feeders.py    # test on IESCO's real outage schedules: results/feeders.csv, results/feeders_summary.csv
+python3 metering.py   # net metering (old rule) vs net billing (since Feb 2026): results/metering.csv
 python3 -m unittest   # checks: energy balance, bills worked out by hand, input checks, a published result
 ```
 Python 3 standard library only, no packages to install. The scripts run from any folder.
@@ -100,9 +102,23 @@ What the real schedules show:
 - **Which baseline you compare with changes the story.** Against a home that already has a UPS, adding 3 kW of solar pays back its extra cost in 3.5–4.3 years at every load-shedding level tested (the battery set-ups; solar alone 2.2–2.7 years, but it keeps only part of the outage hours lit). Against a home with no backup at all, the same systems take 5–14 years, longest for the small backup battery at 6 hours a day.
 - **Grid charging needs a time slot.** Allowed at all hours, the grid refills the battery overnight and next day's solar gets exported at Rs 10 instead of stored: with example inputs (3 kW + 5 kWh, reserve 1) this cost ~Rs 22,000–23,000 a year compared with charging only from 17:00 to 20:00.
 
+## Net metering vs net billing
+`metering.py` runs the same home, tariff and hybrid prices as the feeder test on IESCO's most common 4-hour schedule (off at 3, 9, 15 and 21 h), over all five weather years, under both rules: **net billing** (exports earn Rs 10, every imported unit is billed) and **net metering** (exports cancel same-month imports, the excess earns Rs 25.32 per Profit, 10 Feb 2026; other reports say Rs 26–27).
+
+| Set-up | Saving a year, net billing | Payback | Saving a year, net metering | Payback |
+|---|---|---|---|---|
+| 3 kW, no battery | Rs 80,773–82,862 | 6.0–6.1 y | Rs 139,517–144,453 | 3.4–3.5 y |
+| 3 kW + 5 kWh | Rs 120,549–123,880 | 6.2–6.4 y | Rs 140,489–145,616 | 5.3–5.5 y |
+| 4 kW, no battery | Rs 95,522–98,353 | 6.7–6.9 y | Rs 167,887–174,162 | 3.8–3.9 y |
+| 4 kW + 5 kWh | Rs 135,509–138,918 | 6.7–6.9 y | Rs 171,552–178,407 | 5.2–5.5 y |
+
+- **Net billing nearly doubled the payback of solar without a battery** (3.4 → 6.0 years for 3 kW), because a unit sent to the grid in the afternoon now earns Rs 10 instead of cancelling a unit worth Rs 37–49 on this home's bill (160–470 units a month; slab rate plus adjustments and GST).
+- **It also made the battery worth having for the bill, not only for outages.** Adding 5 kWh to 3 kW of panels raises the yearly saving by Rs 39,776–41,860 under net billing, against Rs 972–1,279 under net metering, where the grid already worked as a free battery.
+- Prices are the installed hybrid prices of the feeder test for every set-up. A home on net metering that doesn't need outage cover could use a cheaper on-grid inverter, which shortens its payback further.
+
 ## Limits
 - Example household inputs (see Status).
-- Tariff: maximum demand for the time-of-use fixed charge is taken from hourly averages (meters use 30-minute peaks, so it is underestimated); lifeline rates, late-payment surcharges and income tax on bills are not modelled; protected status assumes the same use pattern every year; net-billing credit is assumed to offset the bill month by month.
+- Tariff: maximum demand for the time-of-use fixed charge is taken from hourly averages (meters use 30-minute peaks, so it is underestimated); lifeline rates, late-payment surcharges and income tax on bills are not modelled; protected status assumes the same use pattern every year; net-billing credit is assumed to offset the bill month by month; under net metering, excess units are paid each month (carrying them forward is not modelled) and exports are assumed to cancel off-peak units first.
 - One daily load shape all year; the same outage hours every day.
 - **Solar without a battery is assumed to run during outages.** That needs a hybrid inverter with backup output; an ordinary on-grid inverter switches off when the grid goes down, so its outage coverage is zero.
 - Grid charging follows fixed hours; no forecasting of outages or solar.

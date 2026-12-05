@@ -76,6 +76,42 @@ class Bills(Base):
         self.assertAlmostEqual(m.yearly_bill(one_high, zero, zero, zero), expected)
 
 
+class NetMetering(Base):
+    """The old rule: exports cancel same-month imports; only the excess earns the old buyback rate."""
+    def setUp(self):
+        super().setUp()
+        m.cfg.update(metering="net_metering", net_metering_excess_pkr_per_kwh=25.32)
+        self.zero = [0.0] * 12
+
+    def month(self, units, exported, peak=0.0, kw=0.0):
+        return m.yearly_bill([units] + self.zero[1:], [peak] + self.zero[1:], [kw] + self.zero[1:],
+                             [exported] + self.zero[1:])
+
+    def test_flat_netting_and_excess(self):  # flat Rs 50
+        self.assertAlmostEqual(self.month(300, 100), 200 * 50)
+        self.assertAlmostEqual(self.month(300, 400), -100 * 25.32)
+
+    def test_a1_netting_drops_the_slab(self):  # 350 in, 100 out: billed as 250 units (201-300 slab), no credit
+        m.cfg.update(tariff_mode="iesco_a1", sanctioned_load_kw=4, protected_allowed=False)
+        empty_months = 11 * m.a1_month_bill(0, 0, 0, False)
+        self.assertAlmostEqual(self.month(350, 100), m.a1_month_bill(250, 0, 0, False) + empty_months)
+        m.cfg["metering"] = "net_billing"  # same month under net billing: 350 units, 100 credited at Rs 10
+        self.assertAlmostEqual(self.month(350, 100), m.a1_month_bill(350, 0, 0, False) - 100 * 10 + empty_months)
+
+    def test_exports_cancel_offpeak_first(self):  # time-of-use: 400 off-peak + 100 peak in, 450 out
+        m.cfg.update(tariff_mode="iesco_a1", sanctioned_load_kw=6)
+        empty_months = 11 * m.a1_month_bill(0, 0, 0, False)
+        self.assertAlmostEqual(self.month(500, 450, peak=100, kw=2), m.a1_month_bill(50, 50, 2, False) + empty_months)
+
+    def test_inputs_checked(self):
+        c = copy.deepcopy(m.cfg)
+        del c["net_metering_excess_pkr_per_kwh"]
+        self.assertEqual(m.check_inputs(c), ["net_metering_excess_pkr_per_kwh: needs a number of at least 0 "
+                                             "when metering is net_metering"])
+        c["metering"] = "old"
+        self.assertEqual(m.check_inputs(c), ['metering: needs "net_billing" or "net_metering"'])
+
+
 class Simulation(Base):
     def test_load_matches_bills(self):
         load = m.build_load(2020)
