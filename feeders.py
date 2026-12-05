@@ -5,7 +5,9 @@ Input:  data/iesco/iesco_rawalpindi_city_cantt_nov2026.xlsx, from iesco.com.pk/l
 Output: results/feeders.csv (every feeder x level x setup) and results/feeders_summary.csv.
 Tariff: IESCO A-1 slabs (official). Prices below are sourced estimates (Dec 2026), not quotes; the household load is still inputs.json's example.
 """
+import argparse
 import csv
+import os
 import re
 import statistics
 import xml.etree.ElementTree as ET
@@ -13,7 +15,7 @@ import zipfile
 
 import simulate as m
 
-XLSX = "data/iesco/iesco_rawalpindi_city_cantt_nov2026.xlsx"
+XLSX = os.path.join(m.HERE, "data", "iesco", "iesco_rawalpindi_city_cantt_nov2026.xlsx")
 LEVELS = [2, 4, 6]  # hours of load-shedding per day to test
 YEAR = 2019  # lowest solar year of 2019-2023
 SOURCED = {
@@ -55,36 +57,57 @@ def read_schedule(path):
     return feeders
 
 
+def run_schedule(pv, load, hrs):
+    """Dark-home bill and each set-up's (covered, bill, capex) for one daily outage schedule."""
+    m.outage.clear()
+    m.outage.update(hrs)
+    dark_bill = m.simulate(pv, load, 0, 0)[3]  # no solar, no battery: outage hours go dark
+    results = {}
+    for name, s in SETUPS.items():
+        m.cfg.update(battery_reserve_fraction=s["reserve"], grid_charge_kw=s["grid_kw"])
+        m.grid_hours.clear()
+        m.grid_hours.update(s["grid_hours"])
+        covered, bought, sold, bill, capex = m.simulate(pv, load, s["panel"], s["battery"])
+        results[name] = (covered, bill, capex + (UPS_CHARGER_PKR if s["panel"] == 0 else 0))
+    return dark_bill, results
+
+
 def main():
+    ap = argparse.ArgumentParser(description="Test the set-ups on IESCO's real feeder schedules.")
+    ap.add_argument("--inputs", default=os.path.join(m.HERE, "inputs.json"), help="household inputs (default: inputs.json)")
+    ap.add_argument("--feeder", help="only feeders whose name or code contains this text; prints, writes no files")
+    args = ap.parse_args()
+    m.load_inputs(args.inputs)
     m.cfg.update(SOURCED)
     pv, load = m.read_pv(YEAR), m.build_load(YEAR)
     feeders = read_schedule(XLSX)
-    rows, skipped = [], 0
+    if args.feeder:
+        feeders = [f for f in feeders if args.feeder.lower() in f["feeder"].lower() or args.feeder == f["code"]]
+        if not feeders:
+            raise SystemExit(f"No feeder matches {args.feeder!r}. Names are as printed on the IESCO bill, e.g. BANNI.")
+    rows, skipped, cache = [], 0, {}
     for lvl in LEVELS:
         for f in feeders:
             hrs = f["hours"][lvl]
             if len(hrs) != lvl:  # a cell whose hours don't add up to its level
                 skipped += 1
                 continue
-            m.outage.clear()
-            m.outage.update(hrs)
-            dark_bill = m.simulate(pv, load, 0, 0)[3]  # no solar, no battery: outage hours go dark
-            bills = {}
-            for name, s in SETUPS.items():
-                m.cfg.update(battery_reserve_fraction=s["reserve"], grid_charge_kw=s["grid_kw"])
-                m.grid_hours.clear()
-                m.grid_hours.update(s["grid_hours"])
-                covered, bought, sold, bill, capex = m.simulate(pv, load, s["panel"], s["battery"])
-                if s["panel"] == 0:
-                    capex += UPS_CHARGER_PKR
-                bills[name] = bill
+            if tuple(hrs) not in cache:  # many feeders share a schedule: simulate each schedule once
+                cache[tuple(hrs)] = run_schedule(pv, load, hrs)
+            dark_bill, results = cache[tuple(hrs)]
+            ups_bill = results["ups_only_2.5kWh"][1]  # second baseline: the home already has a UPS
+            for name, (covered, bill, capex) in results.items():
                 rows.append({"level_h": lvl, "grid": f["grid"], "feeder": f["feeder"], "code": f["code"],
                              "outage_hours": " ".join(map(str, hrs)), "setup": name, "capex_pkr": round(capex),
                              "outage_covered_pct": round(100 * covered, 1), "yearly_bill_pkr": round(bill),
-                             "saving_vs_dark_pkr": round(dark_bill - bill)})
-            for r in rows[-len(SETUPS):]:  # second baseline: the home already has a UPS
-                r["saving_vs_ups_pkr"] = round(bills["ups_only_2.5kWh"] - r["yearly_bill_pkr"])
-    with open("results/feeders.csv", "w", newline="") as fh:
+                             "saving_vs_dark_pkr": round(dark_bill - bill), "saving_vs_ups_pkr": round(ups_bill - bill)})
+    if args.feeder:
+        for r in rows:
+            print(f"{r['feeder']} ({r['grid']}) {r['level_h']}h, off at {r['outage_hours']}: {r['setup']:38s} "
+                  f"covered {r['outage_covered_pct']:5.1f}% | bill Rs {r['yearly_bill_pkr']:>8,} | "
+                  f"saving vs dark Rs {r['saving_vs_dark_pkr']:>8,} | vs UPS Rs {r['saving_vs_ups_pkr']:>8,}")
+        return
+    with open(os.path.join(m.HERE, "results", "feeders.csv"), "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
@@ -104,7 +127,7 @@ def main():
                             "capex_pkr": capex,
                             "payback_years_vs_dark": round(capex / sav, 1) if sav >= 1 else "",
                             "payback_years_extra_cost_vs_ups": round(extra / sav_ups, 1) if sav_ups >= 1 and extra > 0 else ""})
-    with open("results/feeders_summary.csv", "w", newline="") as fh:
+    with open(os.path.join(m.HERE, "results", "feeders_summary.csv"), "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(summary[0]))
         w.writeheader()
         w.writerows(summary)
@@ -112,7 +135,8 @@ def main():
         print(f"{s['level_h']}h  {s['setup']:38s} covered worst {s['covered_pct_worst']:5.1f}% median {s['covered_pct_median']:5.1f}% | "
               f"saving vs dark Rs {s['median_saving_vs_dark_pkr']:>8,} | vs UPS Rs {s['median_saving_vs_ups_pkr']:>8,} | "
               f"payback {s['payback_years_vs_dark'] or '-'} y (extra cost vs UPS: {s['payback_years_extra_cost_vs_ups'] or '-'} y)")
-    print(f"{len(feeders)} feeders; {skipped} feeder-levels skipped (hours didn't match the level). Wrote results/feeders.csv and results/feeders_summary.csv")
+    print(f"{len(feeders)} feeders, {len(cache)} different schedules; {skipped} feeder-levels skipped (hours didn't match "
+          "the level). Wrote results/feeders.csv and results/feeders_summary.csv")
 
 
 if __name__ == "__main__":

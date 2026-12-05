@@ -33,8 +33,16 @@ The battery starts empty. `battery_reserve_fraction` sets how much of the batter
 python3 simulate.py   # writes results/sizing.csv and results/spread.csv
 python3 charts.py     # writes results/coverage.svg and results/monthly_pv.svg
 python3 feeders.py    # test on IESCO's real outage schedules: results/feeders.csv, results/feeders_summary.csv
+python3 -m unittest   # checks: energy balance, bills worked out by hand, input checks, a published result
 ```
-Python 3 standard library only, no packages to install.
+Python 3 standard library only, no packages to install. The scripts run from any folder.
+
+Your own home: copy `inputs.json` to e.g. `my_home.json`, put in your numbers, then
+```bash
+python3 simulate.py --inputs my_home.json --out results_my_home
+python3 feeders.py --inputs my_home.json --feeder BANNI   # your feeder's name from the bill; prints, writes no files
+```
+Every input is checked first, and a mistake is reported in plain words (e.g. "monthly_kwh: needs 12 numbers of at least 0"). `feeders.py` simulates each distinct schedule once (352 feeders share 22 schedules across the three levels), so the full run takes a few seconds.
 
 - `results/sizing.csv`: one row per weather year × panel size × battery size: outage load covered, kWh bought and exported, yearly bill, saving, cost, payback.
 - `results/spread.csv`: per size, the worst and best of the five years.
@@ -82,7 +90,7 @@ Median over the feeders, 2 hours a day:
 | UPS only, 2.5 kWh, grid charging | 99.9% / 100% | −Rs 15,123 (costs money to run) | – | – |
 | 3 kW solar, no battery | 12.3% / 49.7% | Rs 92,613 | Rs 110,769 | 2.7 years |
 | 3 kW + 2.5 kWh kept for outages, grid charging at night | 99.9% / 100% | Rs 86,651 | Rs 103,087 | 4.2 years |
-| 3 kW + 5 kWh used whenever needed | 58.4% / 73.2% | Rs 134,720 | Rs 152,067 | 3.8 years |
+| 3 kW + 5 kWh used whenever needed | 58.4% / 73.2% | Rs 134,720 | Rs 152,068 | 3.8 years |
 
 At 4 and 6 hours a day the coverage results hold. Savings against "no UPS" shrink as outages get longer, because keeping the lights on during more hours costs electricity that the dark home never bought; against a UPS, the solar savings stay about the same (battery kept for outages) or grow (battery used whenever needed). Full table: `results/feeders_summary.csv`.
 

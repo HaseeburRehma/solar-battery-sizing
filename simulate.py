@@ -1,24 +1,108 @@
 """Hour-by-hour solar + battery simulation for one home under scheduled load-shedding.
 
 Inputs: data/pvgis_rawalpindi_<year>_1kwp.json, 2019-2023 (PVGIS-ERA5 hourly output of 1 kWp, EU JRC)
-        inputs.json (your bills, outage hours, prices)
+        inputs.json (your bills, outage hours, prices), or another file: --inputs my_home.json
 Output: results/sizing.csv, one row per weather year x panel size x battery size.
         results/spread.csv, one row per panel size x battery size: worst and best of the five years.
 """
+import argparse
 import calendar
 import csv
 import json
 import os
 
+HERE = os.path.dirname(os.path.abspath(__file__))  # so the scripts run from any folder
 YEARS = range(2019, 2024)
-cfg = json.load(open("inputs.json"))
-outage = set(cfg["outage_hours"])
-grid_hours = set(cfg["grid_charge_hours"])
-eff = cfg["battery_round_trip_efficiency"] ** 0.5  # split loss between charge and discharge
+cfg, outage, grid_hours = {}, set(), set()
+eff = 1.0
+
+
+def check_inputs(c):
+    """Every problem in an inputs dict, as plain sentences (an empty list means it's fine)."""
+    keys = ["monthly_kwh", "daily_shape", "outage_hours", "battery_round_trip_efficiency", "battery_usable_fraction",
+            "battery_reserve_fraction", "grid_charge_kw", "grid_charge_hours", "inverter_kw", "tariff_mode",
+            "tariff_pkr_per_kwh", "export_pkr_per_kwh", "sanctioned_load_kw", "a1_slabs", "a1_protected_slabs",
+            "protected_allowed", "tou_peak_pkr_per_kwh", "tou_offpeak_pkr_per_kwh", "tou_fixed_pkr_per_kw",
+            "tou_peak_start_by_month", "adjustments_pkr_per_kwh", "gst", "panel_pkr_per_kw", "battery_pkr_per_kwh",
+            "panel_sizes_kw", "battery_sizes_kwh"]
+    missing = [k for k in keys if k not in c]
+    if missing:
+        return [f"missing: {', '.join(missing)}"]
+    problems = []
+
+    def num(x, lo=0.0, hi=None):
+        return isinstance(x, (int, float)) and not isinstance(x, bool) and x >= lo and (hi is None or x <= hi)
+
+    def numbers(key, n=None, lo=0.0, hi=None, whole=False):
+        v = c[key]
+        ok = isinstance(v, list) and (n is None or len(v) == n) and all(
+            num(x, lo, hi) and (not whole or x == int(x)) for x in v)
+        if not ok:
+            what = "whole numbers" if whole else "numbers"
+            rng = f" from {lo:g} to {hi:g}" if hi is not None else f" of at least {lo:g}"
+            problems.append(f"{key}: needs {n or 'a list of'} {what}{rng}")
+
+    numbers("monthly_kwh", 12)
+    numbers("daily_shape", 24)
+    if not problems and sum(c["daily_shape"]) == 0:
+        problems.append("daily_shape: can't be all zeros")
+    numbers("outage_hours", lo=0, hi=23, whole=True)
+    numbers("grid_charge_hours", lo=0, hi=23, whole=True)
+    numbers("tou_peak_start_by_month", 12, lo=0, hi=20, whole=True)  # the 4 peak hours must end by midnight
+    numbers("panel_sizes_kw")
+    numbers("battery_sizes_kwh")
+    for key in ["battery_round_trip_efficiency", "battery_usable_fraction"]:
+        if not num(c[key], 0.01, 1):
+            problems.append(f"{key}: needs a number above 0 and at most 1")
+    if not num(c["battery_reserve_fraction"], 0, 1):
+        problems.append("battery_reserve_fraction: needs a number from 0 to 1")
+    if not num(c["inverter_kw"], 0.01):
+        problems.append("inverter_kw: needs a number above 0")
+    for key in ["grid_charge_kw", "tariff_pkr_per_kwh", "export_pkr_per_kwh", "sanctioned_load_kw",
+                "tou_peak_pkr_per_kwh", "tou_offpeak_pkr_per_kwh", "tou_fixed_pkr_per_kw",
+                "adjustments_pkr_per_kwh", "gst", "panel_pkr_per_kw", "battery_pkr_per_kwh"]:
+        if not num(c[key]):
+            problems.append(f"{key}: needs a number of at least 0")
+    if c["tariff_mode"] not in ("flat", "iesco_a1"):
+        problems.append('tariff_mode: needs "flat" or "iesco_a1"')
+    if not isinstance(c["protected_allowed"], bool):
+        problems.append("protected_allowed: needs true or false")
+    for key, n in [("a1_slabs", None), ("a1_protected_slabs", 2)]:
+        slabs = c[key]
+        tops = [s[0] for s in slabs[:-1]] if isinstance(slabs, list) else []
+        ok = (isinstance(slabs, list) and len(slabs) >= 1 and (n is None or len(slabs) == n)
+              and all(isinstance(s, list) and len(s) == 3 and all(num(x) for x in s[1:]) for s in slabs)
+              and all(num(t) for t in tops) and tops == sorted(set(tops)))
+        last_ok = ok and (slabs[-1][0] is None if key == "a1_slabs" else num(slabs[-1][0]) and slabs[-1][0] > slabs[0][0])
+        if not last_ok:
+            ending = "the last top is null (no upper limit)" if key == "a1_slabs" else "both tops are numbers"
+            problems.append(f"{key}: needs [top units, rate, fixed charge per kW] rows with rising tops; {ending}")
+    return problems
+
+
+def load_inputs(path=os.path.join(HERE, "inputs.json")):
+    """Read and check an inputs file; stop with a list of every problem if it isn't usable."""
+    global eff
+    with open(path) as fh:
+        c = json.load(fh)
+    problems = check_inputs(c)
+    if problems:
+        raise SystemExit(f"{path} can't be used:\n- " + "\n- ".join(problems))
+    cfg.clear()
+    cfg.update(c)
+    outage.clear()
+    outage.update(c["outage_hours"])
+    grid_hours.clear()
+    grid_hours.update(c["grid_charge_hours"])
+    eff = c["battery_round_trip_efficiency"] ** 0.5  # split loss between charge and discharge
+
+
+load_inputs()
 
 
 def read_pv(year):
-    pv = json.load(open(f"data/pvgis_rawalpindi_{year}_1kwp.json"))["outputs"]["hourly"]
+    with open(os.path.join(HERE, "data", f"pvgis_rawalpindi_{year}_1kwp.json")) as fh:
+        pv = json.load(fh)["outputs"]["hourly"]
     pv_utc = [h["P"] / 1000 for h in pv]  # PVGIS gives W for 1 kWp; 1 h steps -> kWh
     # PVGIS times are UTC; Pakistan is UTC+5, so local hour t is UTC hour t-5.
     return pv_utc[-5:] + pv_utc[:-5]
@@ -132,7 +216,13 @@ def simulate(pv, load, panel_kw, battery_kwh, trace=None):
 
 
 def main():
-    os.makedirs("results", exist_ok=True)
+    ap = argparse.ArgumentParser(description="Size panels and battery for one home under load-shedding.")
+    ap.add_argument("--inputs", default=os.path.join(HERE, "inputs.json"), help="inputs file (default: inputs.json)")
+    ap.add_argument("--out", default=os.path.join(HERE, "results"), help="folder for the CSVs (default: results)")
+    args = ap.parse_args()
+    load_inputs(args.inputs)
+    out = args.out
+    os.makedirs(out, exist_ok=True)
     rows = []
     for year in YEARS:
         pv, load = read_pv(year), build_load(year)
@@ -149,7 +239,7 @@ def main():
                              "yes" if p <= cfg["sanctioned_load_kw"] else "no"])
         print(f"{year}: load {sum(load):.0f} kWh, PV yield {sum(pv):.0f} kWh per kWp")
 
-    with open("results/sizing.csv", "w", newline="") as f:
+    with open(os.path.join(out, "sizing.csv"), "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["year", "panel_kw", "battery_kwh", "outage_load_covered_pct", "grid_kwh_bought",
                     "kwh_exported", "yearly_bill_pkr", "saving_vs_no_solar_pkr", "capex_pkr", "payback_years",
@@ -157,7 +247,7 @@ def main():
         w.writerows(rows)
 
     # Spread over the weather years: size for the worst year, not the average one.
-    with open("results/spread.csv", "w", newline="") as f:
+    with open(os.path.join(out, "spread.csv"), "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["panel_kw", "battery_kwh", "covered_pct_worst", "covered_pct_best",
                     "payback_years_best", "payback_years_worst"])
@@ -169,7 +259,7 @@ def main():
                 w.writerow([p, b, min(cov), max(cov),
                             min(pay) if len(pay) == len(same) else "",
                             max(pay) if len(pay) == len(same) else ""])
-    print("Wrote results/sizing.csv and results/spread.csv")
+    print(f"Wrote {os.path.join(out, 'sizing.csv')} and spread.csv")
 
 
 if __name__ == "__main__":

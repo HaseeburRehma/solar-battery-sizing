@@ -1,0 +1,120 @@
+"""Checks for the model. Run: python3 -m unittest -v   (standard library only, takes about a second)"""
+import copy
+import unittest
+
+import feeders
+import simulate as m
+
+GST = 1.18
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        m.load_inputs()  # every test starts from the example inputs.json
+
+
+class InputChecks(Base):
+    def test_example_inputs_pass(self):
+        self.assertEqual(m.check_inputs(m.cfg), [])
+
+    def test_bad_inputs_are_named(self):
+        cases = {
+            "monthly_kwh": [100] * 11,
+            "outage_hours": [21, 24],
+            "battery_round_trip_efficiency": 1.5,
+            "tariff_mode": "slabs",
+            "a1_slabs": [[200, 28.91, 300], [100, 22.44, 275], [None, 47.2, 675]],
+            "tou_peak_start_by_month": [22] * 12,
+            "protected_allowed": "no",
+        }
+        for key, bad in cases.items():
+            c = copy.deepcopy(m.cfg)
+            c[key] = bad
+            problems = m.check_inputs(c)
+            self.assertTrue(problems and problems[0].startswith(key), (key, problems))
+
+    def test_missing_key(self):
+        c = copy.deepcopy(m.cfg)
+        del c["gst"]
+        self.assertEqual(m.check_inputs(c), ["missing: gst"])
+
+
+class Bills(Base):
+    def setUp(self):
+        super().setUp()
+        m.cfg.update(tariff_mode="iesco_a1", sanctioned_load_kw=4, protected_allowed=False)
+
+    def test_slab_edge(self):  # README: 300 units Rs 14,254; 301 units Rs 15,726
+        self.assertAlmostEqual(m.a1_month_bill(300, 0, 0, False), (300 * 33.10 + 300 * 2.5 + 350 * 4) * GST)
+        self.assertEqual(round(m.a1_month_bill(300, 0, 0, False)), 14254)
+        self.assertEqual(round(m.a1_month_bill(301, 0, 0, False)), 15726)
+
+    def test_protected(self):
+        self.assertAlmostEqual(m.a1_month_bill(150, 0, 0, True), (100 * 10.54 + 50 * 13.01 + 150 * 2.5 + 300 * 4) * GST)
+
+    def test_time_of_use(self):
+        m.cfg["sanctioned_load_kw"] = 6  # fixed charge on max(50% of 6 kW, 2 kW demand) = 3 kW
+        self.assertAlmostEqual(m.a1_month_bill(500, 100, 2, False),
+                               (100 * 46.85 + 400 * 34.53 + 500 * 2.5 + 675 * 3) * GST)
+
+    def test_whole_units_and_export_credit(self):
+        zero = [0.0] * 12
+        a = m.yearly_bill([300.4] + [0.0] * 11, zero, zero, [5.0] + [0.0] * 11)
+        b = m.yearly_bill([300.0] + [0.0] * 11, zero, zero, [5.0] + [0.0] * 11)
+        self.assertAlmostEqual(a, b)  # the meter bills whole units: still the 201-300 slab
+        self.assertAlmostEqual(a, round(m.a1_month_bill(300, 0, 0, False), 6) + 11 * m.a1_month_bill(0, 0, 0, False)
+                               - 5 * m.cfg["export_pkr_per_kwh"], places=4)
+
+    def test_protected_needs_seven_low_months(self):
+        m.cfg["protected_allowed"] = True
+        zero = [0.0] * 12
+        low = [150.0] * 12
+        one_high = [150.0] * 11 + [250.0]  # December high: Jan-Jun look back at it and lose protection
+        self.assertAlmostEqual(m.yearly_bill(low, zero, zero, zero), 12 * m.a1_month_bill(150, 0, 0, True))
+        expected = 6 * m.a1_month_bill(150, 0, 0, False) + 5 * m.a1_month_bill(150, 0, 0, True) \
+            + m.a1_month_bill(250, 0, 0, False)
+        self.assertAlmostEqual(m.yearly_bill(one_high, zero, zero, zero), expected)
+
+
+class Simulation(Base):
+    def test_load_matches_bills(self):
+        load = m.build_load(2020)
+        months = m.month_of_hour(len(load))
+        for month, kwh in enumerate(m.cfg["monthly_kwh"]):
+            self.assertAlmostEqual(sum(x for x, mm in zip(load, months) if mm == month), kwh)
+
+    def test_energy_balance(self):
+        pv, load = m.read_pv(2020), m.build_load(2020)  # leap year: 8,784 hours
+        outage_load = sum(x for t, x in enumerate(load) if t % 24 in m.outage)
+        for reserve, grid_kw, panels, battery in [(0, 0, 3, 5), (1, 1, 3, 2.5), (0.5, 3, 6, 15), (1, 1, 0, 2.5)]:
+            m.cfg.update(battery_reserve_fraction=reserve, grid_charge_kw=grid_kw)
+            covered, bought, sold, bill, capex = m.simulate(pv, load, panels, battery)
+            served = sum(load) - (1 - covered) * outage_load
+            slack = panels * sum(pv) + bought - served - sold  # losses + solar spilled in outages + charge left
+            self.assertGreaterEqual(slack, -1e-6)
+            self.assertLessEqual(slack, panels * sum(pv) + bought)
+
+    def test_published_result(self):  # README table: flat Rs 50, 3 kW + 5 kWh, 2023 weather
+        pv, load = m.read_pv(2023), m.build_load(2023)
+        saving = m.simulate(pv, load, 0, 0)[3] - m.simulate(pv, load, 3, 5)[3]
+        self.assertEqual(round(saving), 112798)
+
+    def test_trace(self):
+        pv, load = m.read_pv(2019), m.build_load(2019)
+        trace = []
+        with_trace = m.simulate(pv, load, 3, 5, trace=trace)
+        self.assertEqual(with_trace, m.simulate(pv, load, 3, 5))
+        self.assertEqual(len(trace), len(load))
+        self.assertTrue(all(-1e-9 <= s <= 5 * m.cfg["battery_usable_fraction"] + 1e-9 for s in trace))
+
+
+class Schedules(unittest.TestCase):
+    def test_iesco_schedule(self):
+        fs = feeders.read_schedule(feeders.XLSX)
+        self.assertEqual(len(fs), 352)
+        for lvl in feeders.LEVELS:
+            self.assertTrue(all(len(f["hours"][lvl]) == lvl for f in fs), lvl)
+
+
+if __name__ == "__main__":
+    unittest.main()

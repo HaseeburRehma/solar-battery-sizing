@@ -5,6 +5,9 @@ results/monthly_pv.svg solar yield per kWp by month: range over 2019-2023 and th
 """
 import csv
 import json
+import os
+
+HERE = os.path.dirname(os.path.abspath(__file__))  # so it runs from any folder
 
 W, H, L, R, T, B = 640, 380, 64, 90, 48, 56  # size and margins in px
 INK, MUTED, GRID = "#1f2328", "#59636e", "#d8dee4"
@@ -33,7 +36,7 @@ def line(pts, color, width=2):
 
 
 # Chart 1: coverage
-rows = list(csv.DictReader(open("results/spread.csv")))
+rows = list(csv.DictReader(open(os.path.join(HERE, "results", "spread.csv"))))
 batteries = sorted({float(r["battery_kwh"]) for r in rows})
 panels = sorted({float(r["panel_kw"]) for r in rows} - {0.0})
 sx = lambda v: L + (v - batteries[0]) / (batteries[-1] - batteries[0]) * (W - L - R)
@@ -54,13 +57,13 @@ for i in range(1, len(ends)):
 for y, p in ends:
     s.append(f'<text x="{W - R + 10}" y="{y + 4:.1f}" font-size="11" fill="{INK}">{p:g} kW panels</text>')
 s.append("</svg>")
-open("results/coverage.svg", "w").write("\n".join(s))
+open(os.path.join(HERE, "results", "coverage.svg"), "w").write("\n".join(s))
 
 # Chart 2: monthly solar yield per kWp
 monthly = []
 for year in range(2019, 2024):
     m = [0.0] * 12
-    for h in json.load(open(f"data/pvgis_rawalpindi_{year}_1kwp.json"))["outputs"]["hourly"]:
+    for h in json.load(open(os.path.join(HERE, "data", f"pvgis_rawalpindi_{year}_1kwp.json")))["outputs"]["hourly"]:
         m[int(h["time"][4:6]) - 1] += h["P"] / 1000
     monthly.append(m)
 lo = [min(y[i] for y in monthly) for i in range(12)]
@@ -79,5 +82,5 @@ s.append(line([(sx(i), sy(v)) for i, v in enumerate(mean)], BLUES[3]))
 s.append(f'<text x="{sx(11) + 10}" y="{sy(mean[11]) + 4}" font-size="11" fill="{INK}">5-year mean</text>')
 s.append(f'<text x="{sx(5)}" y="{sy(hi[5]) - 10}" font-size="11" fill="{MUTED}" text-anchor="middle">shaded: lowest to highest year</text>')
 s.append("</svg>")
-open("results/monthly_pv.svg", "w").write("\n".join(s))
+open(os.path.join(HERE, "results", "monthly_pv.svg"), "w").write("\n".join(s))
 print("Wrote results/coverage.svg and results/monthly_pv.svg")
