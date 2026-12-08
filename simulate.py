@@ -73,6 +73,11 @@ def check_inputs(c):
         problems.append('metering: needs "net_billing" or "net_metering"')
     elif c.get("metering") == "net_metering" and not num(c.get("net_metering_excess_pkr_per_kwh")):
         problems.append("net_metering_excess_pkr_per_kwh: needs a number of at least 0 when metering is net_metering")
+    # Optional: "bills_are" says what monthly_kwh means. "demand" (default): everything the home would use, outage
+    # hours included. "grid_on_purchases": the units on a bill of a home with no backup, i.e. use in grid-on hours
+    # only; demand is then scaled up so that the no-solar home buys exactly the billed units.
+    if c.get("bills_are", "demand") not in ("demand", "grid_on_purchases"):
+        problems.append('bills_are: needs "demand" or "grid_on_purchases"')
     for key, n in [("a1_slabs", None), ("a1_protected_slabs", 2)]:
         slabs = c[key]
         tops = [s[0] for s in slabs[:-1]] if isinstance(slabs, list) else []
@@ -117,6 +122,10 @@ def read_pv(year):
 def build_load(year):
     # Each month's billed units spread over its days with the daily shape.
     shape_sum = sum(cfg["daily_shape"])
+    if cfg.get("bills_are", "demand") == "grid_on_purchases":
+        # the billed units cover grid-on hours only, so spread them over the grid-on part of the shape
+        on = sum(x for h, x in enumerate(cfg["daily_shape"]) if h not in outage)
+        shape_sum = on if on > 0 else shape_sum
     load = []
     for month, kwh in enumerate(cfg["monthly_kwh"], start=1):
         days = calendar.monthrange(year, month)[1]
@@ -189,13 +198,16 @@ def yearly_bill(units, peak_units, max_kw, exported):
     return total
 
 
-def simulate(pv, load, panel_kw, battery_kwh, trace=None):
-    """trace: an optional list; gets the battery's stored kWh at the end of every hour."""
+def simulate(pv, load, panel_kw, battery_kwh, trace=None, stats=None):
+    """trace: an optional list; gets the battery's stored kWh at the end of every hour.
+    stats: an optional dict; gets how OFTEN outage load went unserved, which covered % hides:
+    unserved_hours, days_with_unserved and worst_day_unserved_kwh."""
     usable = battery_kwh * cfg["battery_usable_fraction"]
     soc = 0.0  # start empty so a battery alone can't look like a saving
     bought = sold = unserved = outage_load = 0.0
     months = month_of_hour(len(load))
     units, peak_units, max_kw, exported = [0.0] * 12, [0.0] * 12, [0.0] * 12, [0.0] * 12
+    day_short = {}
     for t in range(len(load)):
         grid_on = (t % 24) not in outage
         need = min(load[t], cfg["inverter_kw"]) if not grid_on else load[t]
@@ -229,10 +241,18 @@ def simulate(pv, load, panel_kw, battery_kwh, trace=None):
                 peak_units[m] += need + grid_charge
         else:
             outage_load += load[t]
-            unserved += need + max(0.0, load[t] - cfg["inverter_kw"])
+            short = need + max(0.0, load[t] - cfg["inverter_kw"])
+            unserved += short
+            if stats is not None and short > 1e-9:
+                stats["unserved_hours"] = stats.get("unserved_hours", 0) + 1
+                day_short[t // 24] = day_short.get(t // 24, 0.0) + short
         if trace is not None:
             trace.append(soc)
     covered = 1 - unserved / outage_load if outage_load else 1.0
+    if stats is not None:
+        stats.setdefault("unserved_hours", 0)
+        stats["days_with_unserved"] = len(day_short)
+        stats["worst_day_unserved_kwh"] = max(day_short.values(), default=0.0)
     bill = yearly_bill(units, peak_units, max_kw, exported)
     capex = panel_kw * cfg["panel_pkr_per_kw"] + battery_kwh * cfg["battery_pkr_per_kwh"]
     return covered, bought, sold, bill, capex
@@ -254,26 +274,29 @@ def main():
         baseline_bill = simulate(pv, load, 0, 0)[3]
         for p in cfg["panel_sizes_kw"]:
             for b in cfg["battery_sizes_kwh"]:
-                covered, bought, sold, bill, capex = simulate(pv, load, p, b)
+                st = {}
+                covered, bought, sold, bill, capex = simulate(pv, load, p, b, stats=st)
                 saving = baseline_bill - bill
                 payback = round(capex / saving, 1) if saving >= 1 and capex > 0 else ""
                 rows.append([year, p, b, round(100 * covered, 1), round(bought), round(sold),
                              round(bill), round(saving), round(capex), payback,
-                             "yes" if p <= cfg["sanctioned_load_kw"] else "no"])
+                             "yes" if p <= cfg["sanctioned_load_kw"] else "no",
+                             st["days_with_unserved"], st["unserved_hours"]])
         print(f"{year}: load {sum(load):.0f} kWh, PV yield {sum(pv):.0f} kWh per kWp")
 
     with open(os.path.join(out, "sizing.csv"), "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["year", "panel_kw", "battery_kwh", "outage_load_covered_pct", "grid_kwh_bought",
                     "kwh_exported", "yearly_bill_pkr", "saving_vs_no_solar_pkr", "capex_pkr", "payback_years",
-                    "panels_within_sanctioned_load"])  # net billing allows panels up to the sanctioned load only
+                    "panels_within_sanctioned_load",  # net billing allows panels up to the sanctioned load only
+                    "days_with_unserved_load", "unserved_hours"])
         w.writerows(rows)
 
     # Spread over the weather years: size for the worst year, not the average one.
     with open(os.path.join(out, "spread.csv"), "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["panel_kw", "battery_kwh", "covered_pct_worst", "covered_pct_best",
-                    "payback_years_best", "payback_years_worst"])
+                    "payback_years_best", "payback_years_worst", "days_with_unserved_worst"])
         for p in cfg["panel_sizes_kw"]:
             for b in cfg["battery_sizes_kwh"]:
                 same = [r for r in rows if r[1] == p and r[2] == b]
@@ -281,7 +304,7 @@ def main():
                 pay = [r[9] for r in same if r[9] != ""]
                 w.writerow([p, b, min(cov), max(cov),
                             min(pay) if len(pay) == len(same) else "",
-                            max(pay) if len(pay) == len(same) else ""])
+                            max(pay) if len(pay) == len(same) else "", max(r[11] for r in same)])
     print(f"Wrote {os.path.join(out, 'sizing.csv')} and spread.csv")
 
 

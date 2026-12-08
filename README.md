@@ -1,13 +1,13 @@
 # Solar and battery sizing for a home under load-shedding (Rawalpindi, Pakistan)
 
-**Status: work in progress.** The model, the solar data, the charts and a test on IESCO's real outage schedules are done. The household inputs in `inputs.json` are still **example values**; they will be replaced with real bills, a measured outage log and current local prices (see To do).
+**Status: work in progress.** The model, the solar data, the charts, a test on IESCO's real outage schedules and a written report ([REPORT.md](REPORT.md)) are done. The household inputs in `inputs.json` are still **example values**; they will be replaced with real bills, a measured outage log and current local prices (see To do).
 
 ## Question
 For one home in Rawalpindi with scheduled load-shedding: which panel and battery sizes keep the power on during outages, what do they save on the electricity bill, and how long do they take to pay back?
 
 ## Data
 - **Solar:** hourly output of 1 kWp for 2019–2023 at 33.6 N, 73.05 E from PVGIS (European Commission, Joint Research Centre), ERA5 database, 14% system loss, panels **tilted 30° facing south** (free-standing mounting, as on a flat concrete roof). Yearly yield per kWp: 2019 1,518 · 2020 1,568 · 2021 1,646 · 2022 1,594 · 2023 1,592 kWh. Files: `data/pvgis_rawalpindi_<year>_1kwp.json` (downloaded 8 Dec 2026). The first version used flat panels (0° tilt), which give 13–15% less (1,317–1,394 kWh); those files are kept in `data/pvgis_flat_0deg/` for comparison. Source: PVGIS © European Union.
-- **Household load:** 12 monthly bills (kWh), spread over each day with a daily load shape.
+- **Household load:** 12 monthly bills (kWh), spread over each day with a daily load shape. `bills_are` (optional) says what those units mean: "demand" (default) is everything the home would use, outage hours included; "grid_on_purchases" is what a bill really shows for a home without backup (use in grid-on hours only), and demand is then scaled up so that the home without solar buys exactly the billed units. With the example inputs and the 4-hour schedule, reading the bills as purchases raises demand by about 20% and the 3 kW + 5 kWh saving by about 11%.
 - **Outages:** the hours of the day the grid is off. For the feeder test: IESCO's published schedule for Rawalpindi City & Cantt (Nov 2026, 352 feeders), `data/iesco/`, from iesco.com.pk/load-shedding.
 - **Prices:** tariff, export rate, panel and battery cost per kW / kWh. Net metering vs net billing: Prosumer Regulations 2026 (NEPRA, in force 9 Feb 2026), as reported by Dawn and Profit, 10 Feb 2026.
 - **Tariff:** a flat rate (default), or IESCO's residential tariff A-1 from S.R.O. 279(I)/2026 (iesco.com.pk/tariff-guide): slab rates, fixed charges, time-of-use rates and peak hours (peak hours from a 2025 NEPRA decision: Dec–Feb 17–21 h, Mar–May 18–22 h, Jun–Aug 19–23 h, Sep–Nov 18–22 h).
@@ -35,8 +35,10 @@ python3 simulate.py   # writes results/sizing.csv and results/spread.csv
 python3 charts.py     # writes results/coverage.svg and results/monthly_pv.svg
 python3 feeders.py    # test on IESCO's real outage schedules: results/feeders.csv, results/feeders_summary.csv
 python3 metering.py   # net metering (old rule) vs net billing (since Feb 2026): results/metering.csv
-python3 economics.py  # 25-year NPV and discounted payback of the metering set-ups: results/npv.csv
-python3 -m unittest   # 22 checks: energy balance, solar timing, bills worked out by hand, NPV, input checks, a published result
+python3 economics.py  # 25-year NPV and discounted payback of the metering set-ups: results/npv.csv, results/npv_sensitivity.csv
+python3 sensitivity.py  # one input changed at a time, 3 kW + 5 kWh: results/sensitivity.csv
+python3 npv_setups.py   # 25-year NPV of the feeder-test set-ups, incl. the battery kept for outages: results/npv_feeder_setups.csv
+python3 -m unittest   # 19 checks: energy balance, solar timing, bills worked out by hand, NPV, input checks, bill reading, a published result
 ```
 Python 3 standard library only, no packages to install. The scripts run from any folder.
 
@@ -48,7 +50,7 @@ python3 feeders.py --inputs my_home.json --feeder BANNI   # your feeder's name f
 With `--inputs`, `feeders.py` uses your file's tariff, sanctioned load, export rate and prices as they are (set `tariff_mode` to `iesco_a1` for the real IESCO bill); only the outage hours come from the schedule. Without it, the example load runs with the sourced A-1 tariff and dealer prices described below.
 Every input is checked first, and a mistake is reported in plain words (e.g. "monthly_kwh: needs 12 numbers of at least 0"). `feeders.py` simulates each distinct schedule once (352 feeders share 22 schedules across the three levels), so the full run takes a few seconds.
 
-- `results/sizing.csv`: one row per weather year × panel size × battery size: outage load covered, kWh bought and exported, yearly bill, saving, cost, payback.
+- `results/sizing.csv`: one row per weather year × panel size × battery size: outage load covered, kWh bought and exported, yearly bill, saving, cost, payback, and how often the lights still go out (days with any unserved load, hours with unserved load).
 - `results/spread.csv`: per size, the worst and best of the five years.
 
 ## First results (example inputs only)
@@ -57,12 +59,14 @@ Every input is checked first, and a mistake is reported in plain words (e.g. "mo
 
 ![Monthly solar output per kWp](results/monthly_pv.svg)
 
-| Panels | Battery | Outage load covered (worst–best year) | Payback (years) |
-|---|---|---|---|
-| 3 kW | none | 51.9–52.8% | 2.6–2.7 |
-| 3 kW | 5 kWh | 72.3–73.6% | 3.4–3.5 |
-| 3 kW | 7.5 kWh | 91.3–95.1% | 4.2–4.3 |
-| 5 kW | 7.5 kWh | 97.6–99.0% | 4.2–4.4 (not allowed: above the example's 4 kW sanctioned load) |
+| Panels | Battery | Outage load covered (worst–best year) | Days with some outage load unserved (worst year) | Payback (years) |
+|---|---|---|---|---|
+| 3 kW | none | 51.9–52.8% | every day | 2.6–2.7 |
+| 3 kW | 5 kWh | 72.3–73.6% | 199 | 3.4–3.5 |
+| 3 kW | 7.5 kWh | 91.3–95.1% | 112 | 4.2–4.3 |
+| 5 kW | 7.5 kWh | 97.6–99.0% | 50 | 4.2–4.4 (not allowed: above the example's 4 kW sanctioned load) |
+
+The share of outage load covered hides how often the lights go out: 91–95% covered still means about one dark spell every three days.
 
 - The weather year changes the answer very little (payback within 0.3 years across 2019–2023, usually 0.1–0.2).
 - With the battery used whenever solar falls short (table above), coverage stops rising after about 7.5 kWh, because the battery is often already drained when an evening outage starts.
@@ -132,6 +136,9 @@ Simple payback ignores that panels lose output over time and that the battery an
 - **Under net billing, whether solar is worth it depends on the discount rate.** At 5% real every set-up is clearly positive; at 15% only 3 kW without a battery stays (just) positive. At 10% all are positive, but the battery set-ups least, because the battery is bought three times in 25 years.
 - **Under net metering, every set-up stays positive even at 15%,** solar without a battery by far the most.
 - So with real inputs, the report should state the discount rate it uses and why (for example, the interest a household could earn on savings, or pays on a loan).
+- **Full outage cover costs lifetime value.** `npv_setups.py` values the feeder-test set-ups the same way (4-hour rotation, worst year). If the home already owns a UPS, NPV at 10% is Rs 551k for 3 kW without a battery (43% of outage load covered), Rs 463k for 3 kW + 5 kWh used whenever needed (66%) and Rs 176k for 3 kW + 2.5 kWh kept for outages (100%).
+- **These savings come from the 4-hour stress schedule.** With no load-shedding the yearly saving is higher (see `results/sensitivity.csv`), so the NPVs above lean low.
+- **Which assumption matters most** (`results/npv_sensitivity.csv`, NPV at 10%, 3 kW + 5 kWh, base Rs 128k): tariffs rising 3% a year in real terms Rs 414k, falling 2% a year −Rs 14k; battery lasting 7 years Rs 24k, 15 years Rs 209k; O&M of 1% of the price a year Rs 58k; system price ±10% Rs 51k–205k. Future tariffs and battery life move the answer more than anything in the yearly simulation.
 
 ## Limits
 - Example household inputs (see Status).
@@ -141,6 +148,12 @@ Simple payback ignores that panels lose output over time and that the battery an
 - Grid charging follows fixed hours; no forecasting of outages or solar.
 - The battery follows one fixed rule all year; no limit on charge or discharge rate.
 - Modelled weather (ERA5), not measured on the roof, one panel angle (30° south); no shading or dust. Panel degradation and battery and inverter replacement are only in `economics.py`, not in the yearly simulation.
+- **Bills read as demand by default.** A real bill of a home without backup counts only grid-on hours; use `bills_are: grid_on_purchases` with real bills.
+- **The battery rule ignores the schedule.** It either spends the battery or keeps it, all day. A rule that keeps it charged only before a known outage block would do better on IESCO's schedule (a first test: about 98.5% covered with most of the bill saving); not built yet.
+- **Five of 19 ERA5 years.** PVGIS has 2005–2023; the five used (1,518–1,646 kWh/kWp) sit around the 19-year mean of about 1,596.
+- **The UPS baseline is priced as LiFePO4.** Most existing home UPS units use lead-acid batteries, which are cheaper and wear out sooner.
+- **The inverter rating never limits anything at hourly steps,** because hourly loads stay below it.
+- **Reliability has no price.** Lit outage hours are reported but not valued in rupees, so the NPV undervalues backup.
 - No inverter standby use. A hybrid inverter draws roughly 30–60 W all the time (about 260–525 kWh a year), which would lower every saving a little.
 - The main sizing table (`simulate.py` with `inputs.json`) still uses the example flat rate and panels-only price; the feeder test, metering comparison and NPV use the sourced A-1 tariff and installed hybrid prices.
 
@@ -148,7 +161,7 @@ Simple payback ignores that panels lose output over time and that the battery an
 - Real inputs: 12 months of bills, a two-week outage log, current tariff and export rate, two local price quotes.
 - A summer and a winter daily load shape (AC vs no AC).
 - Separate cost lines for panels, inverter, battery and installation.
-- A short written report.
+- A battery rule that follows the outage schedule (keep charge only before an outage block).
 
 ## Authorship
 By Haseeb Ur Rehman. The code (model, grid charging, tariff, feeder test) was written with the help of an AI coding assistant.

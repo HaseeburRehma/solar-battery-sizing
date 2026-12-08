@@ -1,0 +1,15 @@
+case,payback_years_best,payback_years_worst,saving_pkr_low,saving_pkr_high
+base,6.0,6.2,124876,129373
+export Rs 8.13 (low report),6.1,6.3,122060,126030
+export Rs 11 (high report),5.9,6.1,126382,131162
+system Rs 150k per kW,5.6,5.8,124876,129373
+system Rs 180k per kW,6.3,6.5,124876,129373
+battery Rs 45k per kWh,5.6,5.8,124876,129373
+battery Rs 65k per kWh,6.3,6.6,124876,129373
+load 20% lower,6.9,7.0,109227,112037
+load 20% higher,5.2,5.4,141330,147526
+no load-shedding,5.0,5.1,149909,154945
+6 h a day (three 2-hour blocks),6.8,7.0,109265,113463
+flat panels instead of 30 degrees,6.2,6.4,120549,123880
+net metering (old rule),4.7,5.0,153467,163155
+bills read as grid-on purchases,5.4,5.6,138117,143042

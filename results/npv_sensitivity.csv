@@ -1,0 +1,33 @@
+panel_kw,battery_kwh,case,npv_10pct_pkr
+3.0,0.0,as modelled,216114
+3.0,0.0,tariff +3% a year (real),414750
+3.0,0.0,tariff -2% a year (real),117625
+3.0,0.0,battery lasts 7 years,216114
+3.0,0.0,battery lasts 15 years,216114
+3.0,0.0,O&M 1% of price a year,171183
+3.0,0.0,price 10% lower,265614
+3.0,0.0,price 10% higher,166614
+3.0,5.0,as modelled,127760
+3.0,5.0,tariff +3% a year (real),413698
+3.0,5.0,tariff -2% a year (real),-14016
+3.0,5.0,battery lasts 7 years,23966
+3.0,5.0,battery lasts 15 years,208829
+3.0,5.0,O&M 1% of price a year,57867
+3.0,5.0,price 10% lower,204760
+3.0,5.0,price 10% higher,50760
+4.0,0.0,as modelled,180974
+4.0,0.0,tariff +3% a year (real),413599
+4.0,0.0,tariff -2% a year (real),65632
+4.0,0.0,battery lasts 7 years,180974
+4.0,0.0,battery lasts 15 years,180974
+4.0,0.0,O&M 1% of price a year,121066
+4.0,0.0,price 10% lower,246974
+4.0,0.0,price 10% higher,114974
+4.0,5.0,as modelled,108857
+4.0,5.0,tariff +3% a year (real),433034
+4.0,5.0,tariff -2% a year (real),-51879
+4.0,5.0,battery lasts 7 years,5063
+4.0,5.0,battery lasts 15 years,189926
+4.0,5.0,O&M 1% of price a year,23987
+4.0,5.0,price 10% lower,202357
+4.0,5.0,price 10% higher,15357

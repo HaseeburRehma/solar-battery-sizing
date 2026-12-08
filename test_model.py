@@ -167,6 +167,23 @@ class Physics(Base):
         self.assertAlmostEqual(centre, 12.1, delta=0.4)
 
 
+class Bills(Base):
+    def test_grid_on_purchases_reproduce_the_bills(self):
+        # a home with no backup buys only in grid-on hours; with bills_are = grid_on_purchases that equals the bills
+        m.cfg["bills_are"] = "grid_on_purchases"
+        pv, load = m.read_pv(2019), m.build_load(2019)
+        bought = m.simulate(pv, load, 0, 0)[1]
+        self.assertAlmostEqual(bought, sum(m.cfg["monthly_kwh"]), places=6)
+
+    def test_stats_count_dark_days(self):
+        pv, load = m.read_pv(2019), m.build_load(2019)
+        st = {}
+        covered = m.simulate(pv, load, 0, 0, stats=st)[0]
+        self.assertEqual(covered, 0.0)
+        self.assertEqual(st["days_with_unserved"], 365)  # no solar, no battery: every outage day is dark
+        self.assertEqual(st["unserved_hours"], 365 * len(m.outage))
+
+
 class Economics(unittest.TestCase):
     def test_flows_and_npv(self):
         f = economics.cash_flows(100000, 20000, 0)
