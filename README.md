@@ -6,7 +6,7 @@
 For one home in Rawalpindi with scheduled load-shedding: which panel and battery sizes keep the power on during outages, what do they save on the electricity bill, and how long do they take to pay back?
 
 ## Data
-- **Solar:** hourly output of 1 kWp for 2019–2023 at 33.6 N, 73.05 E from PVGIS (European Commission, Joint Research Centre), ERA5 database, 14% system loss, **panels lying flat (0° tilt)**, as the files were downloaded. Rooftop panels here are usually tilted about 30° facing south, which would raise yearly output, most of all in winter, so these yields are on the low side. Yearly yield per kWp: 2019 1,317 · 2020 1,348 · 2021 1,394 · 2022 1,358 · 2023 1,360 kWh. Files: `data/pvgis_rawalpindi_<year>_1kwp.json`. Source: PVGIS © European Union.
+- **Solar:** hourly output of 1 kWp for 2019–2023 at 33.6 N, 73.05 E from PVGIS (European Commission, Joint Research Centre), ERA5 database, 14% system loss, panels **tilted 30° facing south** (free-standing mounting, as on a flat concrete roof). Yearly yield per kWp: 2019 1,518 · 2020 1,568 · 2021 1,646 · 2022 1,594 · 2023 1,592 kWh. Files: `data/pvgis_rawalpindi_<year>_1kwp.json` (downloaded 8 Dec 2026). The first version used flat panels (0° tilt), which give 13–15% less (1,317–1,394 kWh); those files are kept in `data/pvgis_flat_0deg/` for comparison. Source: PVGIS © European Union.
 - **Household load:** 12 monthly bills (kWh), spread over each day with a daily load shape.
 - **Outages:** the hours of the day the grid is off. For the feeder test: IESCO's published schedule for Rawalpindi City & Cantt (Nov 2026, 352 feeders), `data/iesco/`, from iesco.com.pk/load-shedding.
 - **Prices:** tariff, export rate, panel and battery cost per kW / kWh. Net metering vs net billing: Prosumer Regulations 2026 (NEPRA, in force 9 Feb 2026), as reported by Dawn and Profit, 10 Feb 2026.
@@ -59,29 +59,29 @@ Every input is checked first, and a mistake is reported in plain words (e.g. "mo
 
 | Panels | Battery | Outage load covered (worst–best year) | Payback (years) |
 |---|---|---|---|
-| 3 kW | none | 50.5–51.0% | 2.8–2.9 |
-| 3 kW | 5 kWh | 72.2–73.4% | 3.6–3.7 |
-| 3 kW | 7.5 kWh | 92.2–95.8% | 4.4–4.5 |
-| 5 kW | 7.5 kWh | 97.9–99.4% | 4.4–4.5 (not allowed: above the example's 4 kW sanctioned load) |
+| 3 kW | none | 51.9–52.8% | 2.6–2.7 |
+| 3 kW | 5 kWh | 72.3–73.6% | 3.4–3.5 |
+| 3 kW | 7.5 kWh | 91.3–95.1% | 4.2–4.3 |
+| 5 kW | 7.5 kWh | 97.6–99.0% | 4.2–4.4 (not allowed: above the example's 4 kW sanctioned load) |
 
-- The weather year changes the answer very little (payback within 0.4 years across 2019–2023, usually 0.1–0.2).
+- The weather year changes the answer very little (payback within 0.3 years across 2019–2023, usually 0.1–0.2).
 - With the battery used whenever solar falls short (table above), coverage stops rising after about 7.5 kWh, because the battery is often already drained when an evening outage starts.
-- **How the battery is used matters more than its size.** Kept for outages only (`battery_reserve_fraction` = 1), 3 kW + 2.5 kWh covers 98–99% of outage load with a 4.6–4.8 year payback; the trade-off is a smaller bill saving, since the battery no longer shifts solar into the evening.
-- Solar output drops in July–August (monsoon cloud).
-- The example prices are low: they cover panels only, not installation or the inverter. A first test with installed hybrid-system prices from local dealer quotes (late 2026: ~Rs 165k per kW including the hybrid inverter, Rs 55k per kWh of battery) roughly doubled the payback, to 7–9 years. The system price moves the answer far more than the weather does, which is why real local prices are the next step.
+- **How the battery is used matters more than its size.** Kept for outages only (`battery_reserve_fraction` = 1), 3 kW + 2.5 kWh covers 98–99% of outage load with a 4.4–4.6 year payback; the trade-off is a smaller bill saving, since the battery no longer shifts solar into the evening.
+- Solar output drops in July–August (monsoon cloud). The 30° tilt evens out the year: November–January give 57–77% more than flat panels, May–July 5–10% less.
+- The example prices are low: they cover panels only, not installation or the inverter. A first test with installed hybrid-system prices from local dealer quotes (late 2026: ~Rs 165k per kW including the hybrid inverter, Rs 55k per kWh of battery) roughly doubled the payback, to about 6.5–8.5 years. The system price moves the answer far more than the weather does, which is why real local prices are the next step.
 
 ### Flat rate vs IESCO's real tariff (example home and prices, 2023 weather)
 | Set-up | Flat Rs 50/kWh | A-1 slabs, 4 kW sanctioned | Same, protected allowed | A-1 time-of-use, 6 kW sanctioned |
 |---|---|---|---|---|
 | Yearly bill without solar | Rs 134,082 | Rs 132,695 | Rs 132,695 | Rs 157,271 |
-| 3 kW, no battery: saving / payback | Rs 64,125 / 2.8 y | Rs 68,998 / 2.6 y | Rs 80,698 / 2.2 y | Rs 58,316 / 3.1 y |
-| 3 kW + 5 kWh: saving / payback | Rs 112,798 / 3.6 y | Rs 106,714 / 3.8 y | Rs 120,529 / 3.4 y | Rs 110,758 / 3.7 y |
-| 3 kW + 7.5 kWh: saving / payback | Rs 117,504 / 4.4 y | Rs 108,712 / 4.8 y | Rs 119,572 / 4.3 y | Rs 114,587 / 4.5 y |
+| 3 kW, no battery: saving / payback | Rs 67,692 / 2.7 y | Rs 72,093 / 2.5 y | Rs 80,035 / 2.2 y | Rs 61,947 / 2.9 y |
+| 3 kW + 5 kWh: saving / payback | Rs 118,315 / 3.4 y | Rs 111,413 / 3.6 y | Rs 125,934 / 3.2 y | Rs 116,148 / 3.5 y |
+| 3 kW + 7.5 kWh: saving / payback | Rs 123,072 / 4.2 y | Rs 114,449 / 4.5 y | Rs 125,571 / 4.1 y | Rs 120,187 / 4.3 y |
 
-- For this home a flat Rs 50 is a fair stand-in for the A-1 slabs: payback moves by 0.2–0.4 years (by up to 0.6 years if the home could be protected).
+- For this home a flat Rs 50 is a fair stand-in for the A-1 slabs: payback moves by 0.2–0.3 years (by up to 0.5 years if the home could be protected).
 - **The fixed charge stays.** At 4 kW sanctioned load it is at least Rs 15,576 a year (Rs 275 per kW per month plus GST, more in higher slabs) whatever you import, so big batteries save a little less than a flat rate suggests.
 - **Slabs reward cutting imports below a slab edge:** all units drop to the lower rate. 300 units in a month cost Rs 14,254 with 4 kW sanctioned load; 301 units cost Rs 15,726.
-- **Protected status would be worth about Rs 11,000–14,000 a year** for the 3 kW set-ups above, if homes with net billing can get it (not confirmed).
+- **Protected status would be worth about Rs 8,000–15,000 a year** for the 3 kW set-ups above, if homes with net billing can get it (not confirmed).
 - **A sanctioned load of 5 kW or more moves the home to time-of-use,** whose fixed charge raises the bill even without solar. Net billing allows panels up to the sanctioned load, so bigger systems can mean this tariff.
 
 ## Test on real outage schedules (IESCO, Nov 2026)
@@ -94,29 +94,29 @@ Median over the feeders, 2 hours a day:
 | Set-up | Outage load covered (worst / median feeder) | Saving vs. no UPS | Saving vs. a UPS | Payback, bought instead of a new UPS | Payback, UPS already owned |
 |---|---|---|---|---|---|
 | UPS only, 2.5 kWh, grid charging | 99.9% / 100% | −Rs 15,123 (costs money to run) | – | – | – |
-| 3 kW solar, no battery | 12.3% / 49.7% | Rs 92,613 | Rs 110,769 | 2.7 years | 4.5 years |
-| 3 kW + 2.5 kWh kept for outages, grid charging at night | 99.9% / 100% | Rs 86,651 | Rs 103,087 | 4.2 years | 6.1 years |
-| 3 kW + 5 kWh used whenever needed | 58.4% / 73.2% | Rs 134,720 | Rs 152,068 | 3.8 years | 5.1 years |
+| 3 kW solar, no battery | 7.1% / 49.7% | Rs 98,084 | Rs 115,685 | 2.6 years | 4.3 years |
+| 3 kW + 2.5 kWh kept for outages, grid charging at night | 99.9% / 100% | Rs 92,102 | Rs 108,810 | 4.0 years | 5.8 years |
+| 3 kW + 5 kWh used whenever needed | 60.4% / 73.6% | Rs 139,476 | Rs 157,621 | 3.6 years | 4.9 years |
 
 At 4 and 6 hours a day the coverage results hold. Savings against "no UPS" shrink as outages get longer, because keeping the lights on during more hours costs electricity that the dark home never bought; against a UPS, the solar savings stay about the same (battery kept for outages) or grow (battery used whenever needed). Full table: `results/feeders_summary.csv`.
 
 What the real schedules show:
 - **IESCO cuts power in one-hour blocks spread over the day,** so a small battery kept for outages and topped up from the grid covers them on every feeder. The example's two-hour evening block is harsher than the real schedule.
-- **Which baseline you compare with changes the story.** Bought instead of a new UPS, the battery set-ups pay back their extra cost in 3.5–4.3 years at every load-shedding level tested (solar alone 2.2–2.7 years, but it keeps only part of the outage hours lit). If the home already owns a UPS, its cost is spent either way, so the whole solar price must pay back: 4.7–6.3 years for the battery set-ups, 3.7–4.5 for solar alone. Against a home with no backup at all, the same systems take 5–14 years, longest for the small backup battery at 6 hours a day.
-- **Grid charging needs a time slot.** Allowed at all hours, the grid refills the battery overnight and next day's solar gets exported at Rs 10 instead of stored: with example inputs (3 kW + 5 kWh, reserve 1) this cost ~Rs 22,000–23,000 a year compared with charging only from 17:00 to 20:00.
+- **Which baseline you compare with changes the story.** Bought instead of a new UPS, the battery set-ups pay back their extra cost in 3.4–4.2 years at every load-shedding level tested (solar alone 2.2–2.6 years, but it keeps only part of the outage hours lit). If the home already owns a UPS, its cost is spent either way, so the whole solar price must pay back: 4.6–6.0 years for the battery set-ups, 3.6–4.3 for solar alone. Against a home with no backup at all, the same systems take 5–13 years, longest for the small backup battery at 6 hours a day.
+- **Grid charging needs a time slot.** Allowed at all hours, the grid refills the battery overnight and next day's solar gets exported at Rs 10 instead of stored: with example inputs (3 kW + 5 kWh, reserve 1) this cost ~Rs 21,700–22,400 a year compared with charging only from 17:00 to 20:00.
 
 ## Net metering vs net billing
-`metering.py` runs the same home, tariff and hybrid prices as the feeder test on one of IESCO's six near-equal 4-hour rotations (off at 3, 9, 15 and 21 h; 58 feeders; the other rotations move the 3 kW net-billing payback by up to ~0.4 years), over all five weather years, under both rules: **net billing** (exports earn Rs 10, every imported unit is billed) and **net metering** (exports cancel same-month imports, the excess earns Rs 25.32 per Profit, 10 Feb 2026; other reports say Rs 26–27).
+`metering.py` runs the same home, tariff and hybrid prices as the feeder test on one of IESCO's six near-equal 4-hour rotations (off at 3, 9, 15 and 21 h; 58 feeders; across all six rotations the 3 kW net-billing payback is 5.1–5.7 years), over all five weather years, under both rules: **net billing** (exports earn Rs 10, every imported unit is billed) and **net metering** (exports cancel same-month imports, the excess earns Rs 25.32 per Profit, 10 Feb 2026; other reports say Rs 26–27).
 
 | Set-up | Saving a year, net billing | Payback | Saving a year, net metering | Payback |
 |---|---|---|---|---|
-| 3 kW, no battery | Rs 80,773–82,862 | 6.0–6.1 y | Rs 139,517–144,453 | 3.4–3.5 y |
-| 3 kW + 5 kWh | Rs 120,549–123,880 | 6.2–6.4 y | Rs 140,489–145,616 | 5.3–5.5 y |
-| 4 kW, no battery | Rs 95,522–98,353 | 6.7–6.9 y | Rs 167,887–174,162 | 3.8–3.9 y |
-| 4 kW + 5 kWh | Rs 135,509–138,918 | 6.7–6.9 y | Rs 171,552–178,407 | 5.2–5.5 y |
+| 3 kW, no battery | Rs 86,749–91,269 | 5.4–5.7 y | Rs 150,461–158,547 | 3.1–3.3 y |
+| 3 kW + 5 kWh | Rs 124,876–129,373 | 6.0–6.2 y | Rs 153,467–163,155 | 4.7–5.0 y |
+| 4 kW, no battery | Rs 101,593–106,189 | 6.2–6.5 y | Rs 183,823–194,307 | 3.4–3.6 y |
+| 4 kW + 5 kWh | Rs 141,576–146,723 | 6.4–6.6 y | Rs 190,367–201,958 | 4.6–4.9 y |
 
-- **Net billing nearly doubled the payback of solar without a battery** (3.4 → 6.0 years for 3 kW), because a unit sent to the grid in the afternoon now earns Rs 10 instead of cancelling a unit worth Rs 37–49 on this home's bill (160–470 units a month; slab rate plus adjustments and GST).
-- **It also made the battery worth having for the bill, not only for outages.** Adding 5 kWh to 3 kW of panels raises the yearly saving by Rs 39,776–41,860 under net billing, against Rs 972–1,279 under net metering, where the grid already worked as a free battery.
+- **Net billing nearly doubled the payback of solar without a battery** (3.1–3.3 → 5.4–5.7 years for 3 kW), because a unit sent to the grid in the afternoon now earns Rs 10 instead of cancelling a unit worth Rs 37–49 on this home's bill (160–470 units a month; slab rate plus adjustments and GST).
+- **It also made the battery worth having for the bill, not only for outages.** Adding 5 kWh to 3 kW of panels raises the yearly saving by Rs 38,104–40,035 under net billing, against Rs 3,006–4,608 under net metering, where the grid already worked as a free battery.
 - Prices are the installed hybrid prices of the feeder test for every set-up. A home on net metering that doesn't need outage cover could use a cheaper on-grid inverter, which shortens its payback further.
 
 ## Lifetime value (net present value)
@@ -124,13 +124,13 @@ Simple payback ignores that panels lose output over time and that the battery an
 
 | Set-up | Net billing: NPV at 5% / 10% / 15% | Net metering: NPV at 5% / 10% / 15% |
 |---|---|---|
-| 3 kW, no battery | Rs 507k / 164k / −16k | Rs 1,297k / 678k / 353k |
-| 3 kW + 5 kWh | Rs 495k / 90k / −126k | Rs 763k / 264k / −1k |
-| 4 kW, no battery | Rs 541k / 128k / −88k | Rs 1,514k / 761k / 366k |
-| 4 kW + 5 kWh | Rs 531k / 56k / −197k | Rs 1,016k / 371k / 29k |
+| 3 kW, no battery | Rs 588k / 216k / 22k | Rs 1,444k / 773k / 422k |
+| 3 kW + 5 kWh | Rs 553k / 128k / −99k | Rs 937k / 378k / 81k |
+| 4 kW, no battery | Rs 622k / 181k / −50k | Rs 1,728k / 900k / 466k |
+| 4 kW + 5 kWh | Rs 613k / 109k / −159k | Rs 1,268k / 536k / 147k |
 
-- **Under net billing, whether solar is worth it depends on the discount rate.** At 5% real every set-up is clearly positive; at 15% none is. At 10% the battery set-ups are only just positive, because the battery is bought three times in 25 years.
-- **Under net metering, solar without a battery stays positive even at 15%.**
+- **Under net billing, whether solar is worth it depends on the discount rate.** At 5% real every set-up is clearly positive; at 15% only 3 kW without a battery stays (just) positive. At 10% all are positive, but the battery set-ups least, because the battery is bought three times in 25 years.
+- **Under net metering, every set-up stays positive even at 15%,** solar without a battery by far the most.
 - So with real inputs, the report should state the discount rate it uses and why (for example, the interest a household could earn on savings, or pays on a loan).
 
 ## Limits
@@ -140,7 +140,7 @@ Simple payback ignores that panels lose output over time and that the battery an
 - **Solar without a battery is assumed to run during outages.** That needs a hybrid inverter with backup output; an ordinary on-grid inverter switches off when the grid goes down, so its outage coverage is zero.
 - Grid charging follows fixed hours; no forecasting of outages or solar.
 - The battery follows one fixed rule all year; no limit on charge or discharge rate.
-- Modelled weather (ERA5), not measured on the roof, for flat panels (see Data); no shading or dust. Panel degradation and battery and inverter replacement are only in `economics.py`, not in the yearly simulation.
+- Modelled weather (ERA5), not measured on the roof, one panel angle (30° south); no shading or dust. Panel degradation and battery and inverter replacement are only in `economics.py`, not in the yearly simulation.
 - No inverter standby use. A hybrid inverter draws roughly 30–60 W all the time (about 260–525 kWh a year), which would lower every saving a little.
 - The main sizing table (`simulate.py` with `inputs.json`) still uses the example flat rate and panels-only price; the feeder test, metering comparison and NPV use the sourced A-1 tariff and installed hybrid prices.
 

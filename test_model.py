@@ -134,7 +134,7 @@ class Simulation(Base):
     def test_published_result(self):  # README table: flat Rs 50, 3 kW + 5 kWh, 2023 weather
         pv, load = m.read_pv(2023), m.build_load(2023)
         saving = m.simulate(pv, load, 0, 0)[3] - m.simulate(pv, load, 3, 5)[3]
-        self.assertEqual(round(saving), 112798)
+        self.assertEqual(round(saving), 118315)
 
     def test_trace(self):
         pv, load = m.read_pv(2019), m.build_load(2019)
