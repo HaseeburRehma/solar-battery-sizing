@@ -38,7 +38,9 @@ python3 metering.py   # net metering (old rule) vs net billing (since Feb 2026):
 python3 economics.py  # 25-year NPV and discounted payback of the metering set-ups: results/npv.csv, results/npv_sensitivity.csv
 python3 sensitivity.py  # one input changed at a time, 3 kW + 5 kWh: results/sensitivity.csv
 python3 npv_setups.py   # 25-year NPV of the feeder-test set-ups, incl. the battery kept for outages: results/npv_feeder_setups.csv
-python3 -m unittest   # 21 checks: energy balance, solar timing, bills worked out by hand, NPV, input checks (incl. misspelt keys and unreadable files), bill reading, a published result
+python3 schedule_rule.py  # battery that follows the outage schedule; existing UPS kept with solar (about 1 min): results/schedule_rule*.csv
+python3 feeder_study.py   # 100 homes on one feeder: batteries needed, shared vs own, recharge peak: results/feeder_study*.csv
+python3 -m unittest   # 25 checks: energy balance, solar timing, bills worked out by hand, NPV, input checks (incl. misspelt keys and unreadable files), bill reading, a published result, the schedule rule and the feeder model
 ```
 Python 3 standard library only, no packages to install. The scripts run from any folder. `TEST_SCENARIOS.md` records a fresh-clone run and 28 input files, from a realistic home to common slips, and what each one does.
 
@@ -109,6 +111,27 @@ What the real schedules show:
 - **Which baseline you compare with changes the story.** Bought instead of a new UPS, the battery set-ups pay back their extra cost in 3.4–4.2 years at every load-shedding level tested (solar alone 2.2–2.6 years, but it keeps only part of the outage hours lit). If the home already owns a UPS, its cost is spent either way, so the whole solar price must pay back: 4.6–6.0 years for the battery set-ups, 3.6–4.3 for solar alone. Against a home with no backup at all, the same systems take 5–13 years, longest for the small backup battery at 6 hours a day.
 - **Grid charging needs a time slot.** Allowed at all hours, the grid refills the battery overnight and next day's solar gets exported at Rs 10 instead of stored: with example inputs (3 kW + 5 kWh, reserve 1) this cost ~Rs 21,700–22,400 a year compared with charging only from 17:00 to 20:00.
 
+## A battery that follows the schedule, an existing UPS with solar, and a feeder of 100 homes (8 Dec 2026)
+Full write-up: [REPORT.md](REPORT.md), section 4. Earlier results are unchanged.
+
+**Schedule-following battery** (`schedule_rule.py`): the battery serves the home freely, except in the 3 hours before a scheduled outage, when it holds what the coming block needs (forecast from the same hours the day before) and the grid tops it up. **Existing UPS kept** and 3 kW of panels added, priced at the panels only.
+
+| All 352 feeders | Covered, worst feeder (2 / 4 / 6 h) | Days with unserved outage load, worst feeder | Saving vs a UPS home, median feeder, 4 h | Price | NPV at 10%, UPS owned |
+|---|---|---|---|---|---|
+| 3 kW + 2.5 kWh kept full (before) | 99.9 / 100 / 100% | 1 | Rs 107,054 | Rs 632,500 | Rs 176k |
+| 3 kW + 2.5 kWh following the schedule | 99.8 / 99.9 / 99.9% | 6 | Rs 129,356 | Rs 632,500 | Rs 383k |
+| 3 kW + 5 kWh following the schedule | 99.9 / 99.9 / 99.9% | 5 | Rs 151,651 | Rs 770,000 | Rs 358k |
+| UPS kept + 3 kW, panels run in outages | 99.9 / 100 / 100% | 1 | Rs 106,964 | Rs 495,000 | Rs 387k |
+| UPS kept + 3 kW, panels stop in outages | 99.9 / 100 / 100% | 1 | Rs 100,070 | Rs 495,000 | Rs 300k |
+
+- Following the schedule roughly doubles the 2.5 kWh battery's lifetime value for almost the same cover. Holding for 1 hour is too short (97.0%, 125 days with unserved load); 2–6 hours give the same cover.
+- A home that already owns a UPS gets full cover most cheaply by keeping it and adding panels.
+
+**Feeder of 100 homes** (`feeder_study.py`; homes are the example home scaled 0.4–2.5×, an assumption; 2.5 kWh UPS batteries; 22 level × schedule cases):
+- With each battery serving its own home, 92–95 batteries per 100 homes are needed to light 90% of the feeder's outage load, and 99% isn't reached on 7 of 22 schedules even with 100.
+- If the batteries could be shared across the feeder (a community battery, not allowed on IESCO's grid today), 33–50 would light 90% and 43–70 would light 99%.
+- When the power returns, the batteries all recharge: with one in every home, the feeder's highest hour rises by a median 17–63% (up to 72%), and on 21 of 22 schedules the year's peak becomes the hour after an outage. Slow 0.3 kW chargers cap the rise at 23%, but cover drops to 93% at 6 hours a day.
+
 ## Net metering vs net billing
 `metering.py` runs the same home, tariff and hybrid prices as the feeder test on one of IESCO's six near-equal 4-hour rotations (off at 3, 9, 15 and 21 h; 58 feeders; across all six rotations the 3 kW net-billing payback is 5.1–5.7 years), over all five weather years, under both rules: **net billing** (exports earn Rs 10, every imported unit is billed) and **net metering** (exports cancel same-month imports, the excess earns Rs 25.32 per Profit, 10 Feb 2026; other reports say Rs 26–27).
 
@@ -145,11 +168,12 @@ Simple payback ignores that panels lose output over time and that the battery an
 - Tariff: maximum demand for the time-of-use fixed charge is taken from hourly averages (meters use 30-minute peaks, so it is underestimated); lifeline rates, late-payment surcharges and income tax on bills are not modelled; protected status assumes the same use pattern every year; net-billing credit is assumed to offset the bill month by month; under net metering, excess units are paid each month (carrying them forward is not modelled) and exports are assumed to cancel off-peak units first.
 - One daily load shape all year; the same outage hours every day.
 - **Solar without a battery is assumed to run during outages.** That needs a hybrid inverter with backup output; an ordinary on-grid inverter switches off when the grid goes down, so its outage coverage is zero.
-- Grid charging follows fixed hours; no forecasting of outages or solar.
+- Grid charging follows fixed hours, except in the schedule-following rule, which knows the published schedule exactly and forecasts use from the day before; no solar forecast.
 - The battery follows one fixed rule all year; no limit on charge or discharge rate.
 - Modelled weather (ERA5), not measured on the roof, one panel angle (30° south); no shading or dust. Panel degradation and battery and inverter replacement are only in `economics.py`, not in the yearly simulation.
 - **Bills read as demand by default.** A real bill of a home without backup counts only grid-on hours; use `bills_are: grid_on_purchases` with real bills.
-- **The battery rule ignores the schedule.** It either spends the battery or keeps it, all day. A rule that keeps it charged only before a known outage block would do better on IESCO's schedule (a first test: about 98.5% covered with most of the bill saving); not built yet.
+- **The schedule-following rule assumes outages come as published.** Unscheduled or moved outages would leave it short more often than a battery kept full; it needs testing against a real outage log.
+- **The feeder of 100 homes is made up** from the example home (scaled 0.4–2.5×), so it shows the shape of the answer, not a real feeder's.
 - **Five of 19 ERA5 years.** PVGIS has 2005–2023; the five used (1,518–1,646 kWh/kWp) sit around the 19-year mean of about 1,596.
 - **The UPS baseline is priced as LiFePO4.** Most existing home UPS units use lead-acid batteries, which are cheaper and wear out sooner.
 - **The inverter rating never limits anything at hourly steps,** because hourly loads stay below it.
@@ -161,7 +185,7 @@ Simple payback ignores that panels lose output over time and that the battery an
 - Real inputs: 12 months of bills, a two-week outage log, current tariff and export rate, two local price quotes.
 - A summer and a winter daily load shape (AC vs no AC).
 - Separate cost lines for panels, inverter, battery and installation.
-- A battery rule that follows the outage schedule (keep charge only before an outage block).
+- Charging that is spread out or follows the schedule, so that many batteries on one feeder don't create a new peak when the power returns.
 
 ## Authorship
 By Haseeb Ur Rehman. The code (model, grid charging, tariff, feeder test) was written with the help of an AI coding assistant.

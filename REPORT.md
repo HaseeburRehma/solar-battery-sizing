@@ -91,9 +91,42 @@ The household's own consumption and the metering rule move the payback most; fut
 
 Tilting the panels 30° south gives 13–15% more energy than flat panels but only about 4% more yearly saving for 3 kW + 5 kWh, because much of the extra output is exported at Rs 10.
 
+### Added 8 Dec 2026: a battery that follows the schedule, and an existing UPS kept with solar
+IESCO publishes its outage hours, so a hybrid inverter need not choose between keeping the battery full all day and spending it freely. In the new rule (`schedule_rule.py`) the battery serves the home whenever it can, except in the 3 hours before a scheduled outage, when it holds, and lets the grid top it up to, what the coming outage block needs. The need is forecast from the same hours the day before, since the home's real use isn't known in advance. The 3 hours were set before the run (a 1 kW charger needs about 2 hours to put 2 kWh in). The second new set-up keeps the home's UPS and adds 3 kW of panels without a battery. It is priced at the panels alone, since the UPS is already paid for, and run with the panels either stopping in outages (an on-grid inverter) or running (a hybrid inverter, as every other set-up assumes).
+
+| All 352 feeders, 2019 | Outage load covered, worst feeder (2 / 4 / 6 h) | Days with some outage load unserved, worst feeder | Saving vs a UPS home, median feeder at 4 h | Price | NPV at 10%, UPS already owned (4-h rotation, worst year) |
+|---|---|---|---|---|---|
+| 3 kW + 2.5 kWh kept full (until now) | 99.9 / 100 / 100% | 1 | Rs 107,054 | Rs 632,500 | Rs 176k |
+| **3 kW + 2.5 kWh following the schedule** | 99.8 / 99.9 / 99.9% | 6 | Rs 129,356 | Rs 632,500 | **Rs 383k** |
+| 3 kW + 5 kWh following the schedule | 99.9 / 99.9 / 99.9% | 5 | Rs 151,651 | Rs 770,000 | Rs 358k |
+| **UPS kept + 3 kW, panels run in outages** | 99.9 / 100 / 100% | 1 | Rs 106,964 | Rs 495,000 | **Rs 387k** |
+| UPS kept + 3 kW, panels stop in outages | 99.9 / 100 / 100% | 1 | Rs 100,070 | Rs 495,000 | Rs 300k |
+| 3 kW, no battery (for comparison) | 7.1 / 28.1 / 30.9% | 365 | Rs 128,227 | Rs 495,000 | Rs 551k |
+| 3 kW + 5 kWh used whenever needed (for comparison) | 60.4 / 66.0 / 67.4% | 279 | Rs 159,756 | Rs 770,000 | Rs 463k |
+
+- **Following the schedule keeps nearly all the cover and most of the saving.** The 2.5 kWh battery saves about Rs 22,000 a year more than when it is kept full, about as much as solar with no battery, and its lifetime value roughly doubles (Rs 176k → Rs 383k at 10%). Against a home with no backup it turns from −Rs 158k to +Rs 48k at 10%. The price is a little cover: on up to 6 days a year some outage load goes unserved, when a day's use runs above the day before's.
+- **Holding for 1 hour is too short** (97.0% covered on the worst feeder at 4 h, unserved load on 125 days); 2 to 6 hours give the same cover, and the saving falls slightly as the hold gets longer (Rs 130,771 at 2 hours, Rs 127,714 at 5–6; `results/schedule_rule_lookahead.csv`).
+- **A home that already owns a UPS gets full cover most cheaply by keeping it** and adding 3 kW of panels: the same cover as the battery kept full, for Rs 137,500 less, and the highest lifetime value of any full-cover set-up (Rs 387k at 10% with a hybrid inverter, Rs 300k with an on-grid one). The UPS keeps its own battery replacements, which are the same in both homes and left out.
+
+Full tables: `results/schedule_rule.csv`, `results/schedule_rule_npv.csv`.
+
+### Added 8 Dec 2026: a feeder of 100 homes
+Load-shedding is applied to whole feeders, so the community question is how many batteries kept for outages a feeder needs before load-shedding stops mattering. `feeder_study.py` puts 100 homes on one feeder. ASSUMPTION: they are the example home scaled from 0.4 to 2.5 times (median 0.95) with their routine shifted by up to an hour, since the real homes on a feeder are unknown. Each battery is the 2.5 kWh UPS, charged from the grid at 1 kW. Every distinct IESCO schedule is tested (22 level × schedule cases).
+
+| Batteries per 100 homes needed (median schedule / worst) | 90% of the feeder's outage load lit | 99% lit |
+|---|---|---|
+| Each battery serves its own home (today) | 92–95 / 95 | not reached on 7 of 22 schedules even with 100 (worst 98.0%) |
+| Batteries shared across the feeder (a community battery) | 33–40 / 50 | 43–60 / 70 |
+
+- **On their own, batteries make load-shedding stop mattering only when nearly every home has one.** Each home's battery lights only that home, and even 100 leave 1–2% of outage load unlit on some schedules, because the largest homes need more than 2 kWh in one evening hour.
+- **Shared, half as many would do.** A 2.5 kWh battery is mostly idle in a one-hour block of a typical home. If the feeder could run on its own batteries during an outage, 40–70 per 100 homes would light 99%. IESCO's grid doesn't allow this today, so this is a question for community energy schemes, not advice for a household.
+- **The batteries create a new peak when the power comes back.** They all recharge at once: with a battery in every home, the feeder's highest hour of the year rises by a median 17% (2 h a day), 53% (4 h) or 63% (6 h), up to 72%, and on 21 of 22 schedules the year's peak becomes the hour after an outage. With 50 batteries the rise is up to 36%, with 20 up to 15%. Slower 0.3 kW chargers cap the rise at 23% but cover less: 98% of outage load at 2 or 4 hours a day, 93% at 6. Load-shedding exists to cut a feeder's demand, so batteries that all recharge when the power returns work against it unless their charging is spread out or follows the schedule.
+
+Full tables: `results/feeder_study.csv`, `results/feeder_study_summary.csv`.
+
 ## 5. What this means for the example home
 Applying the rule from section 1, for this example home under net billing:
-- **If every scheduled outage must stay lit: 3 kW of panels with a 2.5 kWh battery kept for outages.** It is the only set-up tested that covers every outage on every feeder. It pays back in about 6 years and is worth Rs 176k at 10% if the home already owns a UPS, but it is worth less than the alternatives and turns negative at 15%.
+- **If every scheduled outage must stay lit and the home already has a UPS: keep it and add 3 kW of panels** (added 8 Dec 2026, above). It covers every outage on every feeder, costs Rs 495,000 and is worth Rs 300–387k at 10%. Without a UPS, **3 kW with a 2.5 kWh battery that follows the schedule** covers 99.8–99.9% (some unserved load on up to 6 days a year) and is worth Rs 383k at 10% for a UPS owner, Rs 48k for a home with no backup. The earlier recommendation, the same battery kept full all day, covers every outage but is worth only Rs 176k.
 - **If the bill matters more than full cover: 3 kW without a battery.** It has the highest lifetime value in every case tested at 10% and 15% (at 5% with no load-shedding, 3 kW + 5 kWh is slightly ahead). During outages it keeps only daytime hours lit.
 - **A bigger battery used whenever needed sits in between:** more saving, about two-thirds of outage load covered, and two battery replacements in 25 years.
 
@@ -103,8 +136,9 @@ So whether the battery is worth it is a question of how much the household value
 - **Example household.** The monthly units, the single daily load shape and the outage hours are placeholders.
 - **What a bill means.** By default the monthly units are treated as the home's full demand. A real bill of a home without backup shows only what was bought while the grid was on. Read that way (`bills_are: grid_on_purchases`), demand is about 20% higher, the saving about 11% higher, and the share of outage load covered lower (66% → 60% for 3 kW + 5 kWh). Real bills should use this setting.
 - **Outage schedule is a plan, not a log.** IESCO's sheet is applied "according to generation shortfall"; NEPRA calls actual load-shedding in IESCO's area negligible, so the feeder test is a stress test, and the lifetime values above use the 4-hour stress schedule.
-- **The battery rule ignores the schedule.** It either spends the battery or keeps it all day. A rule that holds charge only before a known outage block could keep most of the bill saving and most of the cover; it is the most promising change to the model and is not built here.
-- **The existing UPS is not combined with solar.** A home that keeps its UPS and adds 3 kW without a battery would likely get full cover for the price of solar alone; the model treats the two separately.
+- **The schedule-following rule knows the published schedule perfectly.** It assumes outages come exactly as listed and forecasts the home's use from the day before. Unscheduled outages, or a schedule that shifts at short notice, would leave it short more often than the battery kept full.
+- **The existing UPS is modelled simply.** It charges at 1 kW whenever the grid is on and powers the whole home in outages; real UPS units are smaller, lead-acid and less efficient.
+- **The feeder of 100 homes is made up** from the example home, so its numbers show the shape of the answer, not a real feeder's.
 - **Reliability has no price.** Lit outage hours are reported, not valued in rupees, so every NPV undervalues backup.
 - **The UPS baseline is priced as LiFePO4.** Most home UPS units use cheaper lead-acid batteries that wear out sooner, and the UPS home's own battery replacements are not in its cash flows.
 - **Hourly steps.** Peaks within an hour and the 30-minute maximum demand used for time-of-use fixed charges are smoothed out; at hourly steps the inverter rating never limits anything.
@@ -112,7 +146,7 @@ So whether the battery is worth it is a question of how much the household value
 - **Inverter.** No standby draw (about 30–60 W, all day), and solar without a battery is assumed to keep running during outages, which needs a hybrid inverter.
 
 ## 7. Next steps
-The strongest improvement is real data: 12 months of bills, a two-week outage log and two shop quotes, followed by a summer and a winter load shape. In the model, the next step is a battery rule that follows the outage schedule, and running an existing UPS together with solar. Beyond one home, the same model could run at feeder level to ask how many batteries kept for outages a feeder would need before scheduled load-shedding stops mattering, which is the community-energy question SMACCs studies.
+The strongest improvement is real data: 12 months of bills, a two-week outage log and two shop quotes, followed by a summer and a winter load shape. The battery rule that follows the schedule, the existing UPS with solar and the feeder of 100 homes were added on 8 Dec 2026 (section 4). Next in the model: test the schedule rule against a real outage log with unscheduled cuts; charging that is spread out or follows the schedule, so that a feeder full of batteries doesn't create a new peak; and real homes on one feeder (from bills, with consent) instead of scaled copies of one example. These are the community-energy questions SMACCs studies.
 
 ## Design choices and why
 | Choice | Why | Alternative considered |
@@ -121,6 +155,7 @@ The strongest improvement is real data: 12 months of bills, a two-week outage lo
 | Five real weather years | Shows year-to-year spread and lets the design be sized for the worst year | A typical meteorological year hides that spread |
 | Panels at 30° south | Free-standing frames on flat concrete roofs are usual; close to PVGIS's optimum (35°, 0.5% more energy) | Flat panels are kept as a sensitivity case |
 | Battery rule as a setting | The reserve setting decides outage cover more than battery size does | One fixed rule would hide the main trade-off |
+| Schedule rule forecasts from the day before | The home's real use isn't known in advance; perfect foresight would flatter the rule | Using the day's actual load |
 | Two baselines (no backup and UPS) | Most homes already own a UPS, which changes payback by years | A dark home alone overstates the case for solar |
 | Real IESCO tariff, not a flat rate | Slabs and fixed charges change the saving of large batteries | A flat rate is simpler and is kept as a comparison |
 | Net billing as the base | It is the rule for every new connection since Feb 2026 | Net metering is shown for homes with older contracts |
@@ -136,3 +171,4 @@ A second review of the method led to these changes; no earlier result was altere
 - Added the `bills_are` setting and a test that it reproduces the billed units.
 - Added NPV sensitivity to tariff growth, battery life, O&M and price.
 - Solar data switched from flat to 30° tilted panels on 8 Dec 2026; all numbers above use the tilted data.
+- Later on 8 Dec 2026: the battery rule that follows the schedule, the existing UPS with solar (`schedule_rule.py`) and the feeder of 100 homes (`feeder_study.py`), with four new tests. `simulate.py` gained an optional `lookahead` setting; without it every earlier result is unchanged (all seven scripts re-run, files identical).

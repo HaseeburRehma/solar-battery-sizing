@@ -230,5 +230,42 @@ class Schedules(unittest.TestCase):
             self.assertTrue(all(len(f["hours"][lvl]) == lvl for f in fs), lvl)
 
 
+class ScheduleRuleAndFeeder(Base):
+    def test_outage_need_forecasts_the_next_block(self):
+        m.outage.clear()
+        m.outage.update([20, 21])
+        load = [t / 10 for t in range(48)]  # day 2's forecast is day 1's same hours (under the 5 kW inverter)
+        self.assertAlmostEqual(m.outage_need(load, 24 + 18, 3), 2.0 + 2.1)
+        self.assertEqual(m.outage_need(load, 24 + 12, 3), 0.0)  # next outage more than 3 hours away
+        self.assertEqual(m.outage_need(load, 24 + 18, 1), 0.0)
+
+    def test_schedule_rule_spends_more_but_still_covers(self):
+        import schedule_rule as S
+        S.setup_inputs()
+        pv, load = m.read_pv(2019), m.build_load(2019)
+        dark, res = S.run(pv, load, [3, 9, 15, 21])
+        keep, follow = res["solar_3kW_2.5kWh_backup_grid_charge"], res["solar_3kW_2.5kWh_schedule_aware"]
+        self.assertGreater(follow[0], 0.99)                     # outage cover stays near full
+        self.assertLess(follow[1], keep[1])                     # and the bill is lower
+        self.assertEqual(res["ups_kept_plus_solar_3kW_off_in_outages"][2], 3 * m.cfg["panel_pkr_per_kw"])
+
+    def test_feeder_ups_matches_the_home_model(self):
+        import feeder_study as FS
+        m.cfg.update(battery_reserve_fraction=1, grid_charge_kw=FS.CHARGER_KW)
+        m.grid_hours.clear()
+        m.grid_hours.update(range(24))
+        pv, load = m.read_pv(2019), m.build_load(2019)
+        served, need, _ = FS.ups(load, set(m.outage))
+        self.assertAlmostEqual(served / need, m.simulate(pv, load, 0, FS.BATTERY_KWH)[0], places=9)
+
+    def test_a_shared_battery_serves_two_homes(self):
+        import feeder_study as FS
+        load = [0.9] * 48  # 0.9 kWh in the one outage hour; 2.5 kWh holds 2 kWh usable, 1.9 kWh after losses
+        served_one, need, _ = FS.ups(load, {20})
+        served_shared, need2, _ = FS.ups([2 * x for x in load], {20}, n=1)
+        self.assertAlmostEqual(served_one / need, 1.0)
+        self.assertAlmostEqual(served_shared / need2, 1.0)    # one battery is enough for two such homes
+
+
 if __name__ == "__main__":
     unittest.main()

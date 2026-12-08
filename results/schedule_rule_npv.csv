@@ -1,0 +1,8 @@
+setup,covered_pct_worst,capex_pkr,saving_vs_no_backup_pkr,npv_no_backup_5pct_pkr,npv_no_backup_10pct_pkr,npv_no_backup_15pct_pkr,saving_vs_ups_owned_pkr,npv_ups_owned_5pct_pkr,npv_ups_owned_10pct_pkr,npv_ups_owned_15pct_pkr
+solar_3kW_no_battery,42.8,495000,86749,587814,216111,21634,125016,1102319,550885,261902
+solar_3kW_2.5kWh_backup_grid_charge,100.0,632500,68060,62810,-158333,-275596,106327,577315,176441,-35327
+solar_3kW_5kWh_all_day,65.5,770000,124876,552971,127762,-98753,163143,1067476,462537,141516
+solar_3kW_2.5kWh_schedule_aware,99.9,632500,91664,380168,48163,-127393,129931,894673,382937,112876
+solar_3kW_5kWh_schedule_aware,99.9,770000,112877,391640,22789,-174093,151144,906145,357563,66176
+ups_kept_plus_solar_3kW_off_in_outages,100.0,495000,,,,,96382,717341,300390,82121
+ups_kept_plus_solar_3kW_on_in_outages,100.0,495000,,,,,106266,850225,386855,144177

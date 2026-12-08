@@ -217,10 +217,13 @@ def yearly_bill(units, peak_units, max_kw, exported):
     return total
 
 
-def simulate(pv, load, panel_kw, battery_kwh, trace=None, stats=None):
+def simulate(pv, load, panel_kw, battery_kwh, trace=None, stats=None, lookahead=None):
     """trace: an optional list; gets the battery's stored kWh at the end of every hour.
     stats: an optional dict; gets how OFTEN outage load went unserved, which covered % hides:
-    unserved_hours, days_with_unserved and worst_day_unserved_kwh."""
+    unserved_hours, days_with_unserved and worst_day_unserved_kwh.
+    lookahead: hours. If given, the battery follows the outage schedule instead of a fixed reserve: while the grid
+    is on it is free to serve the home, except in the `lookahead` hours before a scheduled outage, when it holds
+    (and the grid tops it up to) what the coming outage block needs, forecast from the same hours the day before."""
     usable = battery_kwh * cfg["battery_usable_fraction"]
     soc = 0.0  # start empty so a battery alone can't look like a saving
     bought = sold = unserved = outage_load = 0.0
@@ -239,6 +242,8 @@ def simulate(pv, load, panel_kw, battery_kwh, trace=None, stats=None):
         surplus -= charge
         # While the grid is on, keep battery_reserve_fraction of the battery for the next outage.
         floor = usable * cfg["battery_reserve_fraction"] if grid_on else 0.0
+        if grid_on and lookahead is not None:
+            floor = min(usable, outage_need(load, t, lookahead) / eff)
         discharge = min(need, max(0.0, soc - floor) * eff)
         soc -= discharge / eff
         need -= discharge
@@ -275,6 +280,20 @@ def simulate(pv, load, panel_kw, battery_kwh, trace=None, stats=None):
     bill = yearly_bill(units, peak_units, max_kw, exported)
     capex = panel_kw * cfg["panel_pkr_per_kw"] + battery_kwh * cfg["battery_pkr_per_kwh"]
     return covered, bought, sold, bill, capex
+
+
+def outage_need(load, t, lookahead):
+    """kWh the next outage block needs, if it starts within `lookahead` hours of hour t (else 0).
+    Forecast: the same hours one day earlier (the home's real use is not known in advance)."""
+    for k in range(1, lookahead + 1):
+        if (t + k) % 24 in outage:
+            need, j = 0.0, t + k
+            while j % 24 in outage and j < t + k + 24:
+                past = j - 24 if j >= 24 else j
+                need += min(load[past % len(load)], cfg["inverter_kw"])
+                j += 1
+            return need
+    return 0.0
 
 
 def main():

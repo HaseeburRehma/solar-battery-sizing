@@ -57,3 +57,6 @@ After the fixes, all seven scripts were run again: every file in `results/` is u
 ## 4. Not covered here
 - **Real inputs:** 12 real bills, an outage log and shop quotes are still needed for a real home's answer. Every result so far uses the example and sourced inputs.
 - **Load and security testing** do not apply. These are offline scripts with no server, logins or personal data.
+
+## 5. Later the same day
+`schedule_rule.py` and `feeder_study.py` were added with four more tests (the outage-need forecast, the schedule rule covering with a lower bill, the feeder's UPS loop matching the home model exactly, and one shared battery serving two small homes): 25 of 25 pass. `simulate.py` gained an optional `lookahead` setting; without it, all seven earlier scripts were re-run and every file in `results/` is unchanged.
