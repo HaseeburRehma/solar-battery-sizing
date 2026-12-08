@@ -130,7 +130,10 @@ def main():
                             "median_saving_vs_dark_pkr": round(sav), "median_saving_vs_ups_pkr": round(sav_ups),
                             "capex_pkr": capex,
                             "payback_years_vs_dark": round(capex / sav, 1) if sav >= 1 else "",
-                            "payback_years_extra_cost_vs_ups": round(extra / sav_ups, 1) if sav_ups >= 1 and extra > 0 else ""})
+                            # buying solar INSTEAD of a new UPS: only the price difference has to pay back
+                            "payback_years_extra_cost_vs_ups": round(extra / sav_ups, 1) if sav_ups >= 1 and extra > 0 else "",
+                            # the home ALREADY owns a UPS: its cost is sunk, so the whole solar price has to pay back
+                            "payback_years_ups_already_owned": round(capex / sav_ups, 1) if sav_ups >= 1 and name != "ups_only_2.5kWh" else ""})
     with open(os.path.join(m.HERE, "results", "feeders_summary.csv"), "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(summary[0]))
         w.writeheader()
@@ -138,7 +141,8 @@ def main():
     for s in summary:
         print(f"{s['level_h']}h  {s['setup']:38s} covered worst {s['covered_pct_worst']:5.1f}% median {s['covered_pct_median']:5.1f}% | "
               f"saving vs dark Rs {s['median_saving_vs_dark_pkr']:>8,} | vs UPS Rs {s['median_saving_vs_ups_pkr']:>8,} | "
-              f"payback {s['payback_years_vs_dark'] or '-'} y (extra cost vs UPS: {s['payback_years_extra_cost_vs_ups'] or '-'} y)")
+              f"payback {s['payback_years_vs_dark'] or '-'} y (instead of a new UPS: {s['payback_years_extra_cost_vs_ups'] or '-'} y; "
+              f"UPS already owned: {s['payback_years_ups_already_owned'] or '-'} y)")
     print(f"{len(feeders)} feeders, {len(cache)} different schedules; {skipped} feeder-levels skipped (hours didn't match "
           "the level). Wrote results/feeders.csv and results/feeders_summary.csv")
 

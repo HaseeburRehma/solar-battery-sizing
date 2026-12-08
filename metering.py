@@ -1,7 +1,8 @@
 """What the switch from net metering to net billing (9 Feb 2026) did to the value of solar and of a battery.
 
 Same home, tariff and prices as feeders.py (IESCO A-1, 4 kW sanctioned load, installed hybrid prices), on IESCO's
-most common 4-hour schedule (off at 3, 9, 15 and 21 h; 58 feeders), all five weather years.
+4-hour schedules (off at 3, 9, 15 and 21 h; 58 feeders). That is one of six near-equal 4-hour rotations (58-60 feeders
+each); the others move the 3 kW net-billing payback by up to ~0.4 years. All five weather years.
 - net billing (new users since 9 Feb 2026): every imported unit billed, exports earn Rs 10 (reports say 8.13-11).
 - net metering (homes with an older contract, until it ends): exports cancel same-month imports unit for unit;
   only the excess earns Rs 25.32 (Profit, 10 Feb 2026; other reports Rs 26-27).

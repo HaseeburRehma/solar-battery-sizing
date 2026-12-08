@@ -2,6 +2,7 @@
 import copy
 import unittest
 
+import economics
 import feeders
 import simulate as m
 
@@ -142,6 +143,46 @@ class Simulation(Base):
         self.assertEqual(with_trace, m.simulate(pv, load, 3, 5))
         self.assertEqual(len(trace), len(load))
         self.assertTrue(all(-1e-9 <= s <= 5 * m.cfg["battery_usable_fraction"] + 1e-9 for s in trace))
+
+
+class Physics(Base):
+    def test_exact_balance_without_battery_or_outages(self):
+        pv, load = m.read_pv(2021), m.build_load(2021)
+        m.outage.clear()  # grid always on: every kWh of load is solar or bought, every spare solar kWh is sold
+        covered, bought, sold, bill, capex = m.simulate(pv, load, 3, 0)
+        self.assertAlmostEqual(sum(load) - 3 * sum(pv), bought - sold, places=6)
+
+    def test_nothing_exported_or_bought_in_outages(self):
+        pv, load = m.read_pv(2021), m.build_load(2021)
+        m.outage.clear()
+        m.outage.update(range(24))  # grid never on
+        covered, bought, sold, bill, capex = m.simulate(pv, load, 6, 10)
+        self.assertEqual((bought, sold), (0.0, 0.0))
+        self.assertGreater(covered, 0)
+
+    def test_solar_peaks_near_local_noon(self):
+        # PVGIS is in UTC; after the +5 h shift the output-weighted hour should sit near solar noon (~12.1 h here)
+        pv = m.read_pv(2022)
+        centre = sum((t % 24 + 0.5) * p for t, p in enumerate(pv)) / sum(pv)
+        self.assertAlmostEqual(centre, 12.1, delta=0.4)
+
+
+class Economics(unittest.TestCase):
+    def test_flows_and_npv(self):
+        f = economics.cash_flows(100000, 20000, 0)
+        self.assertEqual(len(f), economics.LIFE_YEARS + 1)
+        self.assertEqual(f[0], -100000)
+        self.assertAlmostEqual(f[1], 20000)
+        self.assertAlmostEqual(f[economics.INVERTER_YEAR],
+                               20000 * (1 - economics.PV_DEGRADATION) ** (economics.INVERTER_YEAR - 1) - economics.INVERTER_PKR)
+        self.assertAlmostEqual(economics.npv(f, 0.0), sum(f))
+        with_battery = economics.cash_flows(100000, 20000, 5)
+        self.assertAlmostEqual(f[10] - with_battery[10], 5 * economics.BATTERY_PKR_PER_KWH)
+        self.assertAlmostEqual(f[20] - with_battery[20], 5 * economics.BATTERY_PKR_PER_KWH)
+
+    def test_discounted_payback(self):
+        self.assertEqual(economics.discounted_payback([-100, 50, 50, 50], 0.0), 2)
+        self.assertIsNone(economics.discounted_payback([-100, 10, 10], 0.05))
 
 
 class Schedules(unittest.TestCase):

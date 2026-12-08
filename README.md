@@ -6,7 +6,7 @@
 For one home in Rawalpindi with scheduled load-shedding: which panel and battery sizes keep the power on during outages, what do they save on the electricity bill, and how long do they take to pay back?
 
 ## Data
-- **Solar:** hourly output of 1 kWp for 2019–2023 at 33.6 N, 73.05 E from PVGIS (European Commission, Joint Research Centre), ERA5 database, 14% system loss. Yearly yield per kWp: 2019 1,317 · 2020 1,348 · 2021 1,394 · 2022 1,358 · 2023 1,360 kWh. Files: `data/pvgis_rawalpindi_<year>_1kwp.json`. Source: PVGIS © European Union.
+- **Solar:** hourly output of 1 kWp for 2019–2023 at 33.6 N, 73.05 E from PVGIS (European Commission, Joint Research Centre), ERA5 database, 14% system loss, **panels lying flat (0° tilt)**, as the files were downloaded. Rooftop panels here are usually tilted about 30° facing south, which would raise yearly output, most of all in winter, so these yields are on the low side. Yearly yield per kWp: 2019 1,317 · 2020 1,348 · 2021 1,394 · 2022 1,358 · 2023 1,360 kWh. Files: `data/pvgis_rawalpindi_<year>_1kwp.json`. Source: PVGIS © European Union.
 - **Household load:** 12 monthly bills (kWh), spread over each day with a daily load shape.
 - **Outages:** the hours of the day the grid is off. For the feeder test: IESCO's published schedule for Rawalpindi City & Cantt (Nov 2026, 352 feeders), `data/iesco/`, from iesco.com.pk/load-shedding.
 - **Prices:** tariff, export rate, panel and battery cost per kW / kWh. Net metering vs net billing: Prosumer Regulations 2026 (NEPRA, in force 9 Feb 2026), as reported by Dawn and Profit, 10 Feb 2026.
@@ -35,7 +35,8 @@ python3 simulate.py   # writes results/sizing.csv and results/spread.csv
 python3 charts.py     # writes results/coverage.svg and results/monthly_pv.svg
 python3 feeders.py    # test on IESCO's real outage schedules: results/feeders.csv, results/feeders_summary.csv
 python3 metering.py   # net metering (old rule) vs net billing (since Feb 2026): results/metering.csv
-python3 -m unittest   # checks: energy balance, bills worked out by hand, input checks, a published result
+python3 economics.py  # 25-year NPV and discounted payback of the metering set-ups: results/npv.csv
+python3 -m unittest   # 22 checks: energy balance, solar timing, bills worked out by hand, NPV, input checks, a published result
 ```
 Python 3 standard library only, no packages to install. The scripts run from any folder.
 
@@ -61,9 +62,9 @@ Every input is checked first, and a mistake is reported in plain words (e.g. "mo
 | 3 kW | none | 50.5–51.0% | 2.8–2.9 |
 | 3 kW | 5 kWh | 72.2–73.4% | 3.6–3.7 |
 | 3 kW | 7.5 kWh | 92.2–95.8% | 4.4–4.5 |
-| 5 kW | 7.5 kWh | 97.9–99.4% | 4.4–4.5 |
+| 5 kW | 7.5 kWh | 97.9–99.4% | 4.4–4.5 (not allowed: above the example's 4 kW sanctioned load) |
 
-- The weather year changes the answer very little (payback within ~0.2 years across 2019–2023).
+- The weather year changes the answer very little (payback within 0.4 years across 2019–2023, usually 0.1–0.2).
 - With the battery used whenever solar falls short (table above), coverage stops rising after about 7.5 kWh, because the battery is often already drained when an evening outage starts.
 - **How the battery is used matters more than its size.** Kept for outages only (`battery_reserve_fraction` = 1), 3 kW + 2.5 kWh covers 98–99% of outage load with a 4.6–4.8 year payback; the trade-off is a smaller bill saving, since the battery no longer shifts solar into the evening.
 - Solar output drops in July–August (monsoon cloud).
@@ -84,26 +85,28 @@ Every input is checked first, and a mistake is reported in plain words (e.g. "mo
 - **A sanctioned load of 5 kW or more moves the home to time-of-use,** whose fixed charge raises the bill even without solar. Net billing allows panels up to the sanctioned load, so bigger systems can mean this tariff.
 
 ## Test on real outage schedules (IESCO, Nov 2026)
+IESCO's sheet is a contingency plan, to be used "according to generation shortfall/frequency issue", and NEPRA calls IESCO's actual load-shedding negligible. So this is a **stress test**: what the set-ups do if the plan is applied every day. A base case needs a real outage log.
+
 `feeders.py` runs four set-ups on every one of the 352 feeders in IESCO's Rawalpindi City & Cantt schedule, at 2, 4 and 6 hours of load-shedding a day. It uses the 2019 weather (the lowest solar year), IESCO's A-1 tariff for a home with 4 kW sanctioned load (slabs and fixed charges, Rs 2.5/kWh adjustments, 18% GST, not protected), an export rate of Rs 10/kWh (net billing since Feb 2026) and dealer prices from late 2026 (installed hybrid system ~Rs 165k per kW of panels, since every set-up must keep power on during outages; LiFePO4 ~Rs 55k per kWh). A UPS without solar is assumed to cost 2.5 kWh of battery plus Rs 60k (not sourced). The household load is still the example.
 
 Median over the feeders, 2 hours a day:
 
-| Set-up | Outage load covered (worst / median feeder) | Saving vs. no UPS | Saving vs. a UPS | Payback of the extra cost over a UPS |
-|---|---|---|---|---|
-| UPS only, 2.5 kWh, grid charging | 99.9% / 100% | −Rs 15,123 (costs money to run) | – | – |
-| 3 kW solar, no battery | 12.3% / 49.7% | Rs 92,613 | Rs 110,769 | 2.7 years |
-| 3 kW + 2.5 kWh kept for outages, grid charging at night | 99.9% / 100% | Rs 86,651 | Rs 103,087 | 4.2 years |
-| 3 kW + 5 kWh used whenever needed | 58.4% / 73.2% | Rs 134,720 | Rs 152,068 | 3.8 years |
+| Set-up | Outage load covered (worst / median feeder) | Saving vs. no UPS | Saving vs. a UPS | Payback, bought instead of a new UPS | Payback, UPS already owned |
+|---|---|---|---|---|---|
+| UPS only, 2.5 kWh, grid charging | 99.9% / 100% | −Rs 15,123 (costs money to run) | – | – | – |
+| 3 kW solar, no battery | 12.3% / 49.7% | Rs 92,613 | Rs 110,769 | 2.7 years | 4.5 years |
+| 3 kW + 2.5 kWh kept for outages, grid charging at night | 99.9% / 100% | Rs 86,651 | Rs 103,087 | 4.2 years | 6.1 years |
+| 3 kW + 5 kWh used whenever needed | 58.4% / 73.2% | Rs 134,720 | Rs 152,068 | 3.8 years | 5.1 years |
 
 At 4 and 6 hours a day the coverage results hold. Savings against "no UPS" shrink as outages get longer, because keeping the lights on during more hours costs electricity that the dark home never bought; against a UPS, the solar savings stay about the same (battery kept for outages) or grow (battery used whenever needed). Full table: `results/feeders_summary.csv`.
 
 What the real schedules show:
 - **IESCO cuts power in one-hour blocks spread over the day,** so a small battery kept for outages and topped up from the grid covers them on every feeder. The example's two-hour evening block is harsher than the real schedule.
-- **Which baseline you compare with changes the story.** Against a home that already has a UPS, adding 3 kW of solar pays back its extra cost in 3.5–4.3 years at every load-shedding level tested (the battery set-ups; solar alone 2.2–2.7 years, but it keeps only part of the outage hours lit). Against a home with no backup at all, the same systems take 5–14 years, longest for the small backup battery at 6 hours a day.
+- **Which baseline you compare with changes the story.** Bought instead of a new UPS, the battery set-ups pay back their extra cost in 3.5–4.3 years at every load-shedding level tested (solar alone 2.2–2.7 years, but it keeps only part of the outage hours lit). If the home already owns a UPS, its cost is spent either way, so the whole solar price must pay back: 4.7–6.3 years for the battery set-ups, 3.7–4.5 for solar alone. Against a home with no backup at all, the same systems take 5–14 years, longest for the small backup battery at 6 hours a day.
 - **Grid charging needs a time slot.** Allowed at all hours, the grid refills the battery overnight and next day's solar gets exported at Rs 10 instead of stored: with example inputs (3 kW + 5 kWh, reserve 1) this cost ~Rs 22,000–23,000 a year compared with charging only from 17:00 to 20:00.
 
 ## Net metering vs net billing
-`metering.py` runs the same home, tariff and hybrid prices as the feeder test on IESCO's most common 4-hour schedule (off at 3, 9, 15 and 21 h), over all five weather years, under both rules: **net billing** (exports earn Rs 10, every imported unit is billed) and **net metering** (exports cancel same-month imports, the excess earns Rs 25.32 per Profit, 10 Feb 2026; other reports say Rs 26–27).
+`metering.py` runs the same home, tariff and hybrid prices as the feeder test on one of IESCO's six near-equal 4-hour rotations (off at 3, 9, 15 and 21 h; 58 feeders; the other rotations move the 3 kW net-billing payback by up to ~0.4 years), over all five weather years, under both rules: **net billing** (exports earn Rs 10, every imported unit is billed) and **net metering** (exports cancel same-month imports, the excess earns Rs 25.32 per Profit, 10 Feb 2026; other reports say Rs 26–27).
 
 | Set-up | Saving a year, net billing | Payback | Saving a year, net metering | Payback |
 |---|---|---|---|---|
@@ -116,6 +119,20 @@ What the real schedules show:
 - **It also made the battery worth having for the bill, not only for outages.** Adding 5 kWh to 3 kW of panels raises the yearly saving by Rs 39,776–41,860 under net billing, against Rs 972–1,279 under net metering, where the grid already worked as a free battery.
 - Prices are the installed hybrid prices of the feeder test for every set-up. A home on net metering that doesn't need outage cover could use a cheaper on-grid inverter, which shortens its payback further.
 
+## Lifetime value (net present value)
+Simple payback ignores that panels lose output over time and that the battery and inverter must be replaced. `economics.py` takes the worst-year saving of each `metering.py` set-up and runs 25 years in constant 2026 rupees: output (and so the saving) falls 0.5% a year, the battery is replaced in years 10 and 20 at today's price, and the hybrid inverter once in year 12 for Rs 150,000. These three are assumptions, marked as such in the code. Results for three real discount rates: `results/npv.csv`.
+
+| Set-up | Net billing: NPV at 5% / 10% / 15% | Net metering: NPV at 5% / 10% / 15% |
+|---|---|---|
+| 3 kW, no battery | Rs 507k / 164k / −16k | Rs 1,297k / 678k / 353k |
+| 3 kW + 5 kWh | Rs 495k / 90k / −126k | Rs 763k / 264k / −1k |
+| 4 kW, no battery | Rs 541k / 128k / −88k | Rs 1,514k / 761k / 366k |
+| 4 kW + 5 kWh | Rs 531k / 56k / −197k | Rs 1,016k / 371k / 29k |
+
+- **Under net billing, whether solar is worth it depends on the discount rate.** At 5% real every set-up is clearly positive; at 15% none is. At 10% the battery set-ups are only just positive, because the battery is bought three times in 25 years.
+- **Under net metering, solar without a battery stays positive even at 15%.**
+- So with real inputs, the report should state the discount rate it uses and why (for example, the interest a household could earn on savings, or pays on a loan).
+
 ## Limits
 - Example household inputs (see Status).
 - Tariff: maximum demand for the time-of-use fixed charge is taken from hourly averages (meters use 30-minute peaks, so it is underestimated); lifeline rates, late-payment surcharges and income tax on bills are not modelled; protected status assumes the same use pattern every year; net-billing credit is assumed to offset the bill month by month; under net metering, excess units are paid each month (carrying them forward is not modelled) and exports are assumed to cancel off-peak units first.
@@ -123,7 +140,9 @@ What the real schedules show:
 - **Solar without a battery is assumed to run during outages.** That needs a hybrid inverter with backup output; an ordinary on-grid inverter switches off when the grid goes down, so its outage coverage is zero.
 - Grid charging follows fixed hours; no forecasting of outages or solar.
 - The battery follows one fixed rule all year; no limit on charge or discharge rate.
-- Modelled weather (ERA5), not measured on the roof; no shading, dust, panel degradation or battery ageing.
+- Modelled weather (ERA5), not measured on the roof, for flat panels (see Data); no shading or dust. Panel degradation and battery and inverter replacement are only in `economics.py`, not in the yearly simulation.
+- No inverter standby use. A hybrid inverter draws roughly 30–60 W all the time (about 260–525 kWh a year), which would lower every saving a little.
+- The main sizing table (`simulate.py` with `inputs.json`) still uses the example flat rate and panels-only price; the feeder test, metering comparison and NPV use the sourced A-1 tariff and installed hybrid prices.
 
 ## To do
 - Real inputs: 12 months of bills, a two-week outage log, current tariff and export rate, two local price quotes.
