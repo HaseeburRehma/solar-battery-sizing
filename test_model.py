@@ -1,5 +1,6 @@
 """Checks for the model. Run: python3 -m unittest -v   (standard library only, takes about a second)"""
 import copy
+import os
 import unittest
 
 import economics
@@ -38,6 +39,25 @@ class InputChecks(Base):
         c = copy.deepcopy(m.cfg)
         del c["gst"]
         self.assertEqual(m.check_inputs(c), ["missing: gst"])
+
+    def test_user_slips_are_named(self):
+        # found in the fresh-clone user test (TEST_SCENARIOS.md): these used to pass without a word
+        slips = {"metring": "net_metering", "panel_sizes_kw": [], "inverter_kw": float("inf"), "gst": 18}
+        for key, bad in slips.items():
+            c = copy.deepcopy(m.cfg)
+            c[key] = bad
+            problems = m.check_inputs(c)
+            self.assertTrue(problems and key in problems[0], (key, problems))
+
+    def test_unreadable_file_is_named(self):
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
+            fh.write('{"monthly_kwh": [1],}')
+        for path, words in [(fh.name, "not valid JSON"), (fh.name + ".none", "not found")]:
+            with self.assertRaises(SystemExit) as e:
+                m.load_inputs(path)
+            self.assertIn(words, str(e.exception))
+        os.unlink(fh.name)
 
 
 class Bills(Base):

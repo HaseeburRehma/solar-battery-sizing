@@ -78,6 +78,8 @@ def main():
     ap.add_argument("--inputs", default=os.path.join(m.HERE, "inputs.json"), help="household inputs (default: inputs.json)")
     ap.add_argument("--feeder", help="only feeders whose name or code contains this text; prints, writes no files")
     args = ap.parse_args()
+    if args.feeder is not None and not args.feeder.strip():
+        raise SystemExit("--feeder needs part of a feeder name or code, e.g. BANNI")
     m.load_inputs(args.inputs)
     if os.path.abspath(args.inputs) == os.path.join(m.HERE, "inputs.json"):
         m.cfg.update(SOURCED)  # the example file: use the sourced tariff and prices, not its placeholders

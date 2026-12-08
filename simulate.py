@@ -9,6 +9,7 @@ import argparse
 import calendar
 import csv
 import json
+import math
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))  # so the scripts run from any folder
@@ -31,7 +32,8 @@ def check_inputs(c):
     problems = []
 
     def num(x, lo=0.0, hi=None):
-        return isinstance(x, (int, float)) and not isinstance(x, bool) and x >= lo and (hi is None or x <= hi)
+        return (isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and x >= lo
+                and (hi is None or x <= hi))
 
     def numbers(key, n=None, lo=0.0, hi=None, whole=False):
         v = c[key]
@@ -51,6 +53,9 @@ def check_inputs(c):
     numbers("tou_peak_start_by_month", 12, lo=0, hi=20, whole=True)  # the 4 peak hours must end by midnight
     numbers("panel_sizes_kw")
     numbers("battery_sizes_kwh")
+    for key in ["panel_sizes_kw", "battery_sizes_kwh"]:
+        if c[key] == []:
+            problems.append(f"{key}: needs at least one size (0 means none)")
     for key in ["battery_round_trip_efficiency", "battery_usable_fraction"]:
         if not num(c[key], 0.01, 1):
             problems.append(f"{key}: needs a number above 0 and at most 1")
@@ -60,9 +65,11 @@ def check_inputs(c):
         problems.append("inverter_kw: needs a number above 0")
     for key in ["grid_charge_kw", "tariff_pkr_per_kwh", "export_pkr_per_kwh", "sanctioned_load_kw",
                 "tou_peak_pkr_per_kwh", "tou_offpeak_pkr_per_kwh", "tou_fixed_pkr_per_kw",
-                "adjustments_pkr_per_kwh", "gst", "panel_pkr_per_kw", "battery_pkr_per_kwh"]:
+                "adjustments_pkr_per_kwh", "panel_pkr_per_kw", "battery_pkr_per_kwh"]:
         if not num(c[key]):
             problems.append(f"{key}: needs a number of at least 0")
+    if not num(c["gst"], 0, 1):
+        problems.append("gst: needs a rate from 0 to 1 (18% is 0.18)")
     if c["tariff_mode"] not in ("flat", "iesco_a1"):
         problems.append('tariff_mode: needs "flat" or "iesco_a1"')
     if not isinstance(c["protected_allowed"], bool):
@@ -88,14 +95,26 @@ def check_inputs(c):
         if not last_ok:
             ending = "the last top is null (no upper limit)" if key == "a1_slabs" else "both tops are numbers"
             problems.append(f"{key}: needs [top units, rate, fixed charge per kW] rows with rising tops; {ending}")
+    # A misspelt optional key would otherwise be ignored without a word (keys starting with _ are notes).
+    optional = ["metering", "net_metering_excess_pkr_per_kwh", "bills_are"]
+    unknown = [k for k in c if k not in keys + optional and not k.startswith("_")]
+    if unknown:
+        problems.append(f"unknown key: {', '.join(unknown)} (check the spelling; optional keys are {', '.join(optional)})")
     return problems
 
 
 def load_inputs(path=os.path.join(HERE, "inputs.json")):
     """Read and check an inputs file; stop with a list of every problem if it isn't usable."""
     global eff
-    with open(path) as fh:
-        c = json.load(fh)
+    try:
+        with open(path) as fh:
+            c = json.load(fh)
+    except FileNotFoundError:
+        raise SystemExit(f"{path} not found")
+    except json.JSONDecodeError as e:
+        raise SystemExit(f"{path} is not valid JSON: {e}")
+    if not isinstance(c, dict):
+        raise SystemExit(f"{path} can't be used: it needs to be one {{...}} object of named inputs")
     problems = check_inputs(c)
     if problems:
         raise SystemExit(f"{path} can't be used:\n- " + "\n- ".join(problems))
@@ -265,6 +284,8 @@ def main():
     args = ap.parse_args()
     load_inputs(args.inputs)
     out = args.out
+    if os.path.exists(out) and not os.path.isdir(out):
+        raise SystemExit(f"--out {out} is a file; give a folder")
     os.makedirs(out, exist_ok=True)
     rows = []
     for year in YEARS:

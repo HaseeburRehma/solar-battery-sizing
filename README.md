@@ -38,9 +38,9 @@ python3 metering.py   # net metering (old rule) vs net billing (since Feb 2026):
 python3 economics.py  # 25-year NPV and discounted payback of the metering set-ups: results/npv.csv, results/npv_sensitivity.csv
 python3 sensitivity.py  # one input changed at a time, 3 kW + 5 kWh: results/sensitivity.csv
 python3 npv_setups.py   # 25-year NPV of the feeder-test set-ups, incl. the battery kept for outages: results/npv_feeder_setups.csv
-python3 -m unittest   # 19 checks: energy balance, solar timing, bills worked out by hand, NPV, input checks, bill reading, a published result
+python3 -m unittest   # 21 checks: energy balance, solar timing, bills worked out by hand, NPV, input checks (incl. misspelt keys and unreadable files), bill reading, a published result
 ```
-Python 3 standard library only, no packages to install. The scripts run from any folder.
+Python 3 standard library only, no packages to install. The scripts run from any folder. `TEST_SCENARIOS.md` records a fresh-clone run and 28 input files, from a realistic home to common slips, and what each one does.
 
 Your own home: copy `inputs.json` to e.g. `my_home.json`, put in your numbers, then
 ```bash
