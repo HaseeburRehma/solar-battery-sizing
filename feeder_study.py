@@ -59,11 +59,12 @@ def ups(load, out_hours, n=1, charger_kw=CHARGER_KW):
     return served, need_total, charge
 
 
-def main():
+def main(H=None, out="feeder_study"):
+    """H: 100 hourly home loads to use instead of the scaled example home (real_homes.py passes measured ones)."""
     m.load_inputs()
     m.cfg.update(F.SOURCED)
     base = m.build_load(F.YEAR)
-    H = homes(base, random.Random(SEED))
+    H = H or homes(base, random.Random(SEED))
     order = random.Random(SEED + 1).sample(range(N_HOMES), N_HOMES)  # which homes buy a battery first
     feeder_load = [sum(h[t] for h in H) for t in range(len(base))]
     schedules = {}
@@ -102,7 +103,7 @@ def main():
                      "lit_pct_own_home_only": round(100 * sum(s[0] for s in slow) / outage_kwh, 1), "lit_pct_shared": "",
                      "feeder_peak_kw": round(max(g), 1), "peak_rise_pct": round(100 * (max(g) / peak0 - 1), 1),
                      "peak_hour_is_after_an_outage": (g.index(max(g)) - 1) % 24 in out_h})
-    with open(os.path.join(m.HERE, "results", "feeder_study.csv"), "w", newline="") as fh:
+    with open(os.path.join(m.HERE, "results", f"{out}.csv"), "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
@@ -132,7 +133,7 @@ def main():
         row["slow_chargers_peak_rise_pct_max"] = max(r["peak_rise_pct"] for r in slow)
         row["slow_chargers_lit_pct_worst"] = min(r["lit_pct_own_home_only"] for r in slow)
         summary.append(row)
-    with open(os.path.join(m.HERE, "results", "feeder_study_summary.csv"), "w", newline="") as fh:
+    with open(os.path.join(m.HERE, "results", f"{out}_summary.csv"), "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(summary[0]))
         w.writeheader()
         w.writerows(summary)
@@ -140,7 +141,7 @@ def main():
         print(s)
     scales = sorted(sum(h) / sum(base) for h in H)
     print(f"{N_HOMES} homes, yearly use {min(scales):.2f}-{max(scales):.2f}x the example home (median {statistics.median(scales):.2f}); "
-          f"{len(schedules)} level x schedule cases. Wrote results/feeder_study.csv and feeder_study_summary.csv")
+          f"{len(schedules)} level x schedule cases. Wrote results/{out}.csv and {out}_summary.csv")
 
 
 if __name__ == "__main__":

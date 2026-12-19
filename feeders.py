@@ -73,22 +73,8 @@ def run_schedule(pv, load, hrs):
     return dark_bill, results
 
 
-def main():
-    ap = argparse.ArgumentParser(description="Test the set-ups on IESCO's real feeder schedules.")
-    ap.add_argument("--inputs", default=os.path.join(m.HERE, "inputs.json"), help="household inputs (default: inputs.json)")
-    ap.add_argument("--feeder", help="only feeders whose name or code contains this text; prints, writes no files")
-    args = ap.parse_args()
-    if args.feeder is not None and not args.feeder.strip():
-        raise SystemExit("--feeder needs part of a feeder name or code, e.g. BANNI")
-    m.load_inputs(args.inputs)
-    if os.path.abspath(args.inputs) == os.path.join(m.HERE, "inputs.json"):
-        m.cfg.update(SOURCED)  # the example file: use the sourced tariff and prices, not its placeholders
-    pv, load = m.read_pv(YEAR), m.build_load(YEAR)
-    feeders = read_schedule(XLSX)
-    if args.feeder:
-        feeders = [f for f in feeders if args.feeder.lower() in f["feeder"].lower() or args.feeder == f["code"]]
-        if not feeders:
-            raise SystemExit(f"No feeder matches {args.feeder!r}. Names are as printed on the IESCO bill, e.g. BANNI.")
+def run_feeders(pv, load, feeders):
+    """Every feeder x level x set-up for one home's load: the rows of results/feeders.csv."""
     rows, skipped, cache = [], 0, {}
     for lvl in LEVELS:
         for f in feeders:
@@ -105,18 +91,11 @@ def main():
                              "outage_hours": " ".join(map(str, hrs)), "setup": name, "capex_pkr": round(capex),
                              "outage_covered_pct": round(100 * covered, 1), "yearly_bill_pkr": round(bill),
                              "saving_vs_dark_pkr": round(dark_bill - bill), "saving_vs_ups_pkr": round(ups_bill - bill)})
-    if args.feeder:
-        for r in rows:
-            print(f"{r['feeder']} ({r['grid']}) {r['level_h']}h, off at {r['outage_hours']}: {r['setup']:38s} "
-                  f"covered {r['outage_covered_pct']:5.1f}% | bill Rs {r['yearly_bill_pkr']:>8,} | "
-                  f"saving vs dark Rs {r['saving_vs_dark_pkr']:>8,} | vs UPS Rs {r['saving_vs_ups_pkr']:>8,} | "
-                  f"cost Rs {r['capex_pkr']:>9,}")
-        return
-    with open(os.path.join(m.HERE, "results", "feeders.csv"), "w", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
+    return rows, skipped, len(cache)
 
+
+def summarise(rows):
+    """Per level and set-up over the feeders: the rows of results/feeders_summary.csv."""
     summary = []
     ups_capex = next(r["capex_pkr"] for r in rows if r["setup"] == "ups_only_2.5kWh")
     for lvl in LEVELS:
@@ -136,6 +115,39 @@ def main():
                             "payback_years_extra_cost_vs_ups": round(extra / sav_ups, 1) if sav_ups >= 1 and extra > 0 else "",
                             # the home ALREADY owns a UPS: its cost is sunk, so the whole solar price has to pay back
                             "payback_years_ups_already_owned": round(capex / sav_ups, 1) if sav_ups >= 1 and name != "ups_only_2.5kWh" else ""})
+    return summary
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Test the set-ups on IESCO's real feeder schedules.")
+    ap.add_argument("--inputs", default=os.path.join(m.HERE, "inputs.json"), help="household inputs (default: inputs.json)")
+    ap.add_argument("--feeder", help="only feeders whose name or code contains this text; prints, writes no files")
+    args = ap.parse_args()
+    if args.feeder is not None and not args.feeder.strip():
+        raise SystemExit("--feeder needs part of a feeder name or code, e.g. BANNI")
+    m.load_inputs(args.inputs)
+    if os.path.abspath(args.inputs) == os.path.join(m.HERE, "inputs.json"):
+        m.cfg.update(SOURCED)  # the example file: use the sourced tariff and prices, not its placeholders
+    pv, load = m.read_pv(YEAR), m.build_load(YEAR)
+    feeders = read_schedule(XLSX)
+    if args.feeder:
+        feeders = [f for f in feeders if args.feeder.lower() in f["feeder"].lower() or args.feeder == f["code"]]
+        if not feeders:
+            raise SystemExit(f"No feeder matches {args.feeder!r}. Names are as printed on the IESCO bill, e.g. BANNI.")
+    rows, skipped, n_schedules = run_feeders(pv, load, feeders)
+    if args.feeder:
+        for r in rows:
+            print(f"{r['feeder']} ({r['grid']}) {r['level_h']}h, off at {r['outage_hours']}: {r['setup']:38s} "
+                  f"covered {r['outage_covered_pct']:5.1f}% | bill Rs {r['yearly_bill_pkr']:>8,} | "
+                  f"saving vs dark Rs {r['saving_vs_dark_pkr']:>8,} | vs UPS Rs {r['saving_vs_ups_pkr']:>8,} | "
+                  f"cost Rs {r['capex_pkr']:>9,}")
+        return
+    with open(os.path.join(m.HERE, "results", "feeders.csv"), "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+
+    summary = summarise(rows)
     with open(os.path.join(m.HERE, "results", "feeders_summary.csv"), "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(summary[0]))
         w.writeheader()
@@ -145,7 +157,7 @@ def main():
               f"saving vs dark Rs {s['median_saving_vs_dark_pkr']:>8,} | vs UPS Rs {s['median_saving_vs_ups_pkr']:>8,} | "
               f"payback {s['payback_years_vs_dark'] or '-'} y (instead of a new UPS: {s['payback_years_extra_cost_vs_ups'] or '-'} y; "
               f"UPS already owned: {s['payback_years_ups_already_owned'] or '-'} y)")
-    print(f"{len(feeders)} feeders, {len(cache)} different schedules; {skipped} feeder-levels skipped (hours didn't match "
+    print(f"{len(feeders)} feeders, {n_schedules} different schedules; {skipped} feeder-levels skipped (hours didn't match "
           "the level). Wrote results/feeders.csv and results/feeders_summary.csv")
 
 
