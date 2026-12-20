@@ -44,7 +44,8 @@ python3 npv_setups.py   # 25-year NPV of the feeder-test set-ups, incl. the batt
 python3 schedule_rule.py  # battery that follows the outage schedule; existing UPS kept with solar (about 1 min): results/schedule_rule*.csv
 python3 feeder_study.py   # 100 homes on one feeder: batteries needed, shared vs own, recharge peak: results/feeder_study*.csv
 python3 real_homes.py     # feeder test and feeder study on 33 measured homes (about 1.5 min): results/real_homes*.csv, results/feeder_study_real_homes*.csv
-python3 -m unittest   # 34 checks: energy balance, solar timing, bills worked out by hand, NPV, input checks (incl. misspelt keys and unreadable files), bill reading, a published result, the schedule rule, the feeder model, and the data rules for the measured homes
+python3 real_homes_more.py  # the schedule-following battery and lifetime value on those homes, and 100 draws of the feeder (about 7 min): results/real_homes_schedule*.csv, results/real_homes_feeder*.csv
+python3 -m unittest   # 38 checks: energy balance, solar timing, bills worked out by hand, NPV, input checks (incl. misspelt keys and unreadable files), bill reading, a published result, the schedule rule, the feeder model, and the data rules for the measured homes
 ```
 Python 3 standard library only, no packages to install. `real_homes.py` reads the committed `data/precon_hourly.csv`; to rebuild it, download PRECON's four archives and `metadata.csv` from Open Data Pakistan (link under Data), unpack the `House*.csv` files into one folder with `metadata.csv`, and run `python3 real_homes.py --from-raw that_folder` (1 GB of files, about 2 minutes). The scripts run from any folder. `TEST_SCENARIOS.md` records a fresh-clone run and 28 input files, from a realistic home to common slips, and what each one does.
 
@@ -118,7 +119,7 @@ What the real schedules show:
 ## A battery that follows the schedule, an existing UPS with solar, and a feeder of 100 homes (8 Dec 2026)
 Full write-up: [REPORT.md](REPORT.md), section 4. Earlier results are unchanged.
 
-**Schedule-following battery** (`schedule_rule.py`): the battery serves the home freely, except in the 3 hours before a scheduled outage, when it holds what the coming block needs (forecast from the same hours the day before) and the grid tops it up. **Existing UPS kept** and 3 kW of panels added, priced at the panels only.
+**Schedule-following battery** (`schedule_rule.py`): the battery serves the home freely, except in the 3 hours before a scheduled outage, when it holds what the coming block needs (forecast from the same hours the day before) and the grid tops it up. On measured homes this rule does much worse: see [Real homes](#real-homes-20-dec-2026-the-example-home-against-33-measured-homes). **Existing UPS kept** and 3 kW of panels added, priced at the panels only.
 
 | All 352 feeders | Covered, worst feeder (2 / 4 / 6 h) | Days with unserved outage load, worst feeder | Saving vs a UPS home, median feeder, 4 h | Price | NPV at 10%, UPS owned |
 |---|---|---|---|---|---|
@@ -171,19 +172,35 @@ Full write-up: [REPORT.md](REPORT.md), section 4. Earlier results are unchanged.
 - **In four homes no battery in the test reaches 99%,** because some hours draw more than the 5 kW inverter can pass: 1.3 to 4.2% of their outage load sits above 5 kW on the worst schedule. The limit "the inverter rating never limits anything" below holds for the example home only.
 - **Solar without a battery lights less of the outage hours** than the example suggested: 31% against 41% of the outage load on the median feeder.
 
-**Feeder of 100 measured homes** (`feeder_study.py` run with 100 homes drawn from the 33, each shifted by up to an hour, in place of the example home scaled 0.4 to 2.5 times; same 2.5 kWh UPS batteries, same 22 cases):
+**The battery that follows the schedule does not hold up on measured homes** (`real_homes_more.py`; same rule, prices and cash flows as `schedule_rule.py`). Cover is for the worst of the six 4-hour schedules; value is 25-year NPV at 10% on the 4-hour rotation, against a home with no backup:
+
+| | Cover: example home | Cover: 33 homes, median (lowest to highest) | NPV: example home | NPV: 33 homes, median | Homes where NPV is above zero |
+|---|---|---|---|---|---|
+| UPS only, 2.5 kWh | 100% | 93.2% (62.2 to 99.6) | −Rs 654k | −Rs 808k | 0 of 33 |
+| 3 kW, no battery | 28.1% | 20.9% (15.4 to 26.8) | Rs 216k | Rs 283k | 32 of 33 |
+| 3 kW + 2.5 kWh kept full | 100% | 95.2% (67.3 to 99.8) | −Rs 158k | −Rs 237k | 2 of 33 |
+| 3 kW + 5 kWh used whenever needed | 66.0% | 44.4% (18.8 to 66.0) | Rs 128k | Rs 235k | 32 of 33 |
+| 3 kW + 2.5 kWh following the schedule | 99.9% | **85.4%** (64.7 to 94.1) | Rs 48k | **−Rs 33k** | **10 of 33** |
+| 3 kW + 5 kWh following the schedule | 99.9% | 89.3% (71.8 to 95.4) | Rs 23k | −Rs 68k | 9 of 33 |
+
+- **Why: the rule expects today to be like yesterday.** In the example home every day of a month is the same, so its forecast was always right, and the test could not show the weakness. Real days differ. If the rule knew the home's real use in advance, the 2.5 kWh battery would cover 95.2% at the median and 99% in 8 homes, the same as when it is kept full. Holding for longer than 3 hours does not help, because the forecast is the limit, not the time to charge.
+- In none of the 33 homes does it reach 99%. For a home that wants its outages covered, keeping the battery full is the safer rule; the schedule rule needs a better forecast or a margin on top, which is not built yet.
+- Against a home that already owns a UPS, the set-up with the schedule rule has an NPV above zero in all 33 homes, as it does in the example. Solar without a battery is worth more in both comparisons.
+
+**Feeder of 100 measured homes** (100 homes drawn from the 33, each shifted by up to an hour, in place of the example home scaled 0.4 to 2.5 times; same 2.5 kWh UPS batteries, same 22 cases). The homes differ so much that the answer depends on which 100 are drawn, so `real_homes_more.py` draws them 100 times. Each figure is the median of the 100 draws, with the lowest and highest draw in brackets. The first version of this table showed one draw (seed 5, `results/feeder_study_real_homes_summary.csv`), which had a lower recharge peak than most:
 
 | | 100 scaled example homes | 100 measured homes |
 |---|---|---|
-| Batteries needed, each serving its own home, to light 90% of the feeder's outage load | 92 to 95 | not reached: 100 batteries light 82 to 87% |
-| Batteries needed if shared across the feeder, for 90% | 33 to 40 (median by level), 50 at worst | 70 (median), 85 at worst |
-| The same for 99% | 43 to 60 (median), 70 at worst | not reached with 100 on 13 of 22 cases |
-| Rise of the feeder's highest hour when 100 batteries recharge | median 17 to 63%, at most 72% | median 15 to 29%, at most 35% |
-| Cases where the year's highest hour comes right after an outage | 21 of 22 | 20 of 22 |
-| Slow 0.3 kW chargers: highest rise, and lowest share lit | 23%; 93% | 11%; 61% |
+| Batteries needed, each serving its own home, to light 90% of the feeder's outage load | 92 to 95 | rarely reached: 100 batteries light 84 to 88%, depending on the schedule (80 to 92) |
+| Batteries needed if shared across the feeder, for 90% | 33 to 40 (median by level), 50 at worst | 70 (60 to 75); on the worst schedule 80 (65 to 85) |
+| The same for 99% | 43 to 60 (median), 70 at worst | not reached with 100 on 13 of 22 cases (one draw) |
+| Rise of the feeder's highest hour when 100 batteries recharge | median 17 to 63%, at most 72% | 22% at 2 hours a day (15 to 31), 30% at 4 hours (23 to 40), 33% at 6 hours (28 to 40); highest case 36% (32 to 42) |
+| Cases where the year's highest hour comes right after an outage | 21 of 22 | 22 of 22 (20 to 22) |
+| Slow 0.3 kW chargers: highest rise, and lowest share lit | 23%; 93% | 11% (10 to 13); 64% (58 to 70) |
 
 - The shape of the earlier answer holds: sharing batteries lights far more than one battery per home, and the recharge peak after an outage is real. The sizes do not hold: the measured homes need about twice as many shared batteries, and one 2.5 kWh battery per home is not enough.
-- The recharge peak is smaller in percent because these homes already draw more.
+- The recharge peak no longer reaches the 63 to 72% of the example, because these homes already draw more. At 2 hours a day it is about the same or higher (22% against 17%).
+- Slow chargers cost no light at 2 hours of cuts a day, 6 points at 4 hours (86% to 80%) and 22 points at 6 hours (86% to 64%). In the example the cost was smaller (93% left at 6 hours).
 
 **Limits of this run.**
 - These are Lahore homes of 2018 and 2019 under Rawalpindi's sun of 2019, IESCO's schedules and 2026 tariffs and prices. June to December use is from 2018 and the sun from 2019, so for those months the link between a hot day's sun and its use is lost; for all months the sun is another city's.
@@ -194,7 +211,7 @@ Full write-up: [REPORT.md](REPORT.md), section 4. Earlier results are unchanged.
 - Panel, battery and inverter sizes are the example's. A home using four times as much would buy a larger system; sizing per home is not done here.
 - Hours are averages. A minute inside the hour can be far above its mean, so the inverter limit is understated.
 
-**Next (not done):** solar for Lahore on the same days, a size per home, backup of the UPS circuit only, and peaks by the minute.
+**Next (not done):** a better forecast for the schedule rule, solar for Lahore on the same days, a size per home, backup of the UPS circuit only, and peaks by the minute.
 
 ## Net metering vs net billing
 `metering.py` runs the same home, tariff and hybrid prices as the feeder test on one of IESCO's six near-equal 4-hour rotations (off at 3, 9, 15 and 21 h; 58 feeders; across all six rotations the 3 kW net-billing payback is 5.1–5.7 years), over all five weather years, under both rules: **net billing** (exports earn Rs 10, every imported unit is billed) and **net metering** (exports cancel same-month imports, the excess earns Rs 25.32 per Profit, 10 Feb 2026; other reports say Rs 26–27).
@@ -236,7 +253,7 @@ Simple payback ignores that panels lose output over time and that the battery an
 - The battery follows one fixed rule all year; no limit on charge or discharge rate.
 - Modelled weather (ERA5), not measured on the roof, one panel angle (30° south); no shading or dust. Panel degradation and battery and inverter replacement are only in `economics.py`, not in the yearly simulation.
 - **Bills read as demand by default.** A real bill of a home without backup counts only grid-on hours; use `bills_are: grid_on_purchases` with real bills.
-- **The schedule-following rule assumes outages come as published.** Unscheduled or moved outages would leave it short more often than a battery kept full; it needs testing against a real outage log.
+- **The schedule-following rule assumes outages come as published.** Unscheduled or moved outages would leave it short more often than a battery kept full; it needs testing against a real outage log. It also assumes today's use is like yesterday's, which fails on measured homes (Real homes, above).
 - **The feeder of 100 homes is made up** from the example home (scaled 0.4–2.5×), so it shows the shape of the answer, not a real feeder's. The run on measured homes draws its 100 from 33 homes of one city sample; that is not one real feeder either.
 - **Five of 19 ERA5 years.** PVGIS has 2005–2023; the five used (1,518–1,646 kWh/kWp) sit around the 19-year mean of about 1,596.
 - **The UPS baseline is priced as LiFePO4.** Most existing home UPS units use lead-acid batteries, which are cheaper and wear out sooner.

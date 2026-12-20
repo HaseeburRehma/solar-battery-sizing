@@ -1,0 +1,20 @@
+measure,example_home,median,lowest,highest,counted,homes
+ups_only_2.5kWh_covered_worst_pct,100.0,93.2,62.2,99.6,at least 99,8
+solar_3kW_no_battery_covered_worst_pct,28.1,20.9,15.4,26.8,at least 99,0
+solar_3kW_2.5kWh_backup_grid_charge_covered_worst_pct,100.0,95.2,67.3,99.8,at least 99,8
+solar_3kW_5kWh_all_day_covered_worst_pct,66.0,44.4,18.8,66.0,at least 99,0
+solar_3kW_2.5kWh_schedule_aware_covered_worst_pct,99.9,85.4,64.7,94.1,at least 99,0
+solar_3kW_5kWh_schedule_aware_covered_worst_pct,99.9,89.3,71.8,95.4,at least 99,0
+solar_3kW_2.5kWh_schedule_aware_if_use_were_known_covered_worst_pct,100.0,95.2,70.7,99.8,at least 99,8
+solar_3kW_5kWh_schedule_aware_if_use_were_known_covered_worst_pct,100.0,98.8,82.1,100.0,at least 99,16
+ups_only_2.5kWh_npv10_no_backup_pkr,-653520,-807783,-1320623,-558438,at least 0,0
+solar_3kW_no_battery_npv10_no_backup_pkr,216111,283253,-18004,749466,at least 0,32
+solar_3kW_no_battery_npv10_ups_owned_pkr,550885,778004,221689,1726600,at least 0,33
+solar_3kW_2.5kWh_backup_grid_charge_npv10_no_backup_pkr,-158333,-236804,-396033,79314,at least 0,2
+solar_3kW_2.5kWh_backup_grid_charge_npv10_ups_owned_pkr,176441,298487,-156340,855568,at least 0,32
+solar_3kW_5kWh_all_day_npv10_no_backup_pkr,127762,234649,-156056,772613,at least 0,32
+solar_3kW_5kWh_all_day_npv10_ups_owned_pkr,462537,722017,83637,1548867,at least 0,33
+solar_3kW_2.5kWh_schedule_aware_npv10_no_backup_pkr,48163,-32518,-273202,285777,at least 0,10
+solar_3kW_2.5kWh_schedule_aware_npv10_ups_owned_pkr,382937,497235,94889,1062031,at least 0,33
+solar_3kW_5kWh_schedule_aware_npv10_no_backup_pkr,22789,-68487,-582853,252309,at least 0,9
+solar_3kW_5kWh_schedule_aware_npv10_ups_owned_pkr,357563,423253,2505,1028563,at least 0,33

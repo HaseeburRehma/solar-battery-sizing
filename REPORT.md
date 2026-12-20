@@ -3,6 +3,8 @@
 Haseeb Ur Rehman · December 2026 (revised 8 Dec 2026 after a second review) · Code and data: github.com/HaseeburRehma/solar-battery-sizing
 *The code was written with the help of an AI coding assistant. **The household in this report is an example home:** its monthly units, daily load shape and outage hours are placeholders until real bills and an outage log are collected. Tariffs, export rates, prices, solar data and the feeder schedule are sourced (section 2).*
 
+***Added 20 Dec 2026:** the model has since been run on 33 measured homes in Lahore. Two results below do not hold there: a 2.5 kWh battery covers the outages in only 8 of the 33 homes, and the battery that follows the schedule (section 4) covers 85% at the median, not 99.9%. See "Real homes" in the [README](README.md).*
+
 ## 1. Question and decision rule
 Homes in Rawalpindi live with scheduled load-shedding, and many already run a UPS for it. Rooftop solar with a battery promises both backup and a lower bill. In February 2026 the rules for selling solar back to the grid changed from net metering to net billing, which pays far less for exported units. This report asks, for one home: **which panel and battery sizes keep the power on during outages, what do they save on the IESCO bill, and does the investment still pay back under the new rules?**
 
